@@ -346,6 +346,38 @@ static void test_radial_shading(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_tiling_pattern(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int filled_with_pattern = 0;
+
+    check(open_fixture(&doc, "tiling-pattern.pdf"), "pattern fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "pattern page renders");
+    check(list.pattern_count == 1u, "one pattern recorded");
+    if (list.pattern_count == 1u) {
+        check(list.patterns[0].xstep == 10.0 &&
+                  list.patterns[0].ystep == 10.0,
+              "pattern steps");
+        check(list.patterns[0].op_count >= 2u, "tile ops recorded");
+    }
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_FILL &&
+            list.ops[i].data.paint.pattern_index == 0) {
+            filled_with_pattern = 1;
+            break;
+        }
+    }
+    check(filled_with_pattern, "fill references the pattern");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -357,6 +389,7 @@ int main(void) {
     test_annotations();
     test_shading();
     test_radial_shading();
+    test_tiling_pattern();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

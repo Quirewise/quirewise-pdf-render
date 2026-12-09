@@ -97,7 +97,15 @@ typedef struct QwPdfInterpreter {
     size_t form_depth;
     QwPdfViewScope *scopes[16];
     size_t scope_depth;
+    QwPdfRenderPattern *patterns;
+    size_t pattern_count;
+    size_t pattern_capacity;
+    int current_pattern;
+    size_t pattern_depth;
 } QwPdfInterpreter;
+
+static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
+                                const char *name);
 
 static int qw_pdf_is_space(uint8_t c) {
     return c == 0u || c == 9u || c == 10u || c == 12u || c == 13u || c == 32u;
@@ -438,12 +446,17 @@ static void qw_pdf_emit_fill(QwPdfInterpreter *interpreter, int rule) {
     op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_FILL);
     if (op != NULL) {
         op->data.paint.rule = rule;
+        op->data.paint.pattern_index = interpreter->current_pattern;
     }
 }
 
 static void qw_pdf_emit_stroke(QwPdfInterpreter *interpreter) {
+    QwPdfRenderOp *op;
     qw_pdf_paint_begin(interpreter);
-    (void)qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_STROKE);
+    op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_STROKE);
+    if (op != NULL) {
+        op->data.paint.pattern_index = interpreter->current_pattern;
+    }
 }
 
 static void qw_pdf_set_color(QwPdfInterpreter *interpreter, int fill,
@@ -1014,6 +1027,22 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
             interpreter->tm = interpreter->tlm;
             qw_pdf_show_text(interpreter, interpreter->pending_string,
                              interpreter->pending_length);
+        } else if (strcmp(token.text, "scn") == 0 ||
+                   strcmp(token.text, "SCN") == 0) {
+            if (interpreter->has_pending_name) {
+                qw_pdf_emit_pattern(interpreter, interpreter->pending_name);
+            } else {
+                interpreter->current_pattern = -1;
+            }
+        } else if (strcmp(token.text, "g") == 0 ||
+                   strcmp(token.text, "G") == 0 ||
+                   strcmp(token.text, "rg") == 0 ||
+                   strcmp(token.text, "RG") == 0 ||
+                   strcmp(token.text, "k") == 0 ||
+                   strcmp(token.text, "K") == 0 ||
+                   strcmp(token.text, "sc") == 0 ||
+                   strcmp(token.text, "SC") == 0) {
+            interpreter->current_pattern = -1;
         } else if (strcmp(token.text, "sh") == 0) {
             if (interpreter->has_pending_name && interpreter->doc != NULL &&
                 interpreter->scope_depth > 0u) {
@@ -1241,6 +1270,102 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
     }
 }
 
+
+static int qw_pdf_ensure_pattern_capacity(QwPdfInterpreter *interpreter) {
+    if (interpreter->pattern_count < interpreter->pattern_capacity) {
+        return 1;
+    }
+    {
+        size_t next = interpreter->pattern_capacity == 0u
+                          ? 4u
+                          : interpreter->pattern_capacity * 2u;
+        QwPdfRenderPattern *grown = (QwPdfRenderPattern *)realloc(
+            interpreter->patterns, next * sizeof(QwPdfRenderPattern));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->patterns = grown;
+        interpreter->pattern_capacity = next;
+        memset(&interpreter->patterns[interpreter->pattern_count], 0,
+               (next - interpreter->pattern_count) * sizeof(QwPdfRenderPattern));
+    }
+    return 1;
+}
+
+static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
+                                const char *name) {
+    QwPdfViewPattern pattern;
+    QwPdfRenderPattern *entry;
+    QwPdfViewScope *pattern_scope = NULL;
+    int saved_pattern;
+
+    if (interpreter->doc == NULL || interpreter->scope_depth == 0u ||
+        interpreter->pattern_depth >= 8u || name == NULL) {
+        return;
+    }
+    if (qw_pdf_view_pattern_in_scope(
+            interpreter->doc,
+            interpreter->scopes[interpreter->scope_depth - 1u], name,
+            &pattern) != QW_STATUS_OK) {
+        return;
+    }
+    if (pattern.type != 1 || pattern.paint_type != 1 ||
+        pattern.content == NULL || pattern.content_size == 0u) {
+        return;
+    }
+    if (!qw_pdf_ensure_pattern_capacity(interpreter)) {
+        return;
+    }
+    entry = &interpreter->patterns[interpreter->pattern_count];
+    memset(entry, 0, sizeof(*entry));
+    entry->bbox[0] = pattern.bbox[0];
+    entry->bbox[1] = pattern.bbox[1];
+    entry->bbox[2] = pattern.bbox[2];
+    entry->bbox[3] = pattern.bbox[3];
+    entry->xstep = pattern.xstep;
+    entry->ystep = pattern.ystep;
+    entry->matrix.a = pattern.matrix.a;
+    entry->matrix.b = pattern.matrix.b;
+    entry->matrix.c = pattern.matrix.c;
+    entry->matrix.d = pattern.matrix.d;
+    entry->matrix.e = pattern.matrix.e;
+    entry->matrix.f = pattern.matrix.f;
+    entry->has_matrix = pattern.has_matrix;
+    entry->paint_type = pattern.paint_type;
+    entry->first_op = (uint32_t)interpreter->op_count;
+
+    if (interpreter->scope_depth < 16u &&
+        qw_pdf_view_scope_pattern(interpreter->doc, interpreter->page_index,
+                                  interpreter->scopes[interpreter->scope_depth -
+                                                      1u],
+                                  name, &pattern_scope) == QW_STATUS_OK) {
+        interpreter->scopes[interpreter->scope_depth++] = pattern_scope;
+    }
+    saved_pattern = interpreter->current_pattern;
+    interpreter->current_pattern = -1;
+    ++interpreter->pattern_depth;
+    {
+        QwPdfRenderMatrix identity = qw_pdf_identity();
+        if (interpreter->depth < QW_PDF_MAX_DEPTH) {
+            interpreter->stack[interpreter->depth++] = interpreter->state;
+            interpreter->state.ctm = identity;
+            qw_pdf_interpret_stream(interpreter, pattern.content,
+                                    pattern.content_size);
+            interpreter->state = interpreter->stack[--interpreter->depth];
+        }
+    }
+    --interpreter->pattern_depth;
+    interpreter->current_pattern = saved_pattern;
+    if (pattern_scope != NULL) {
+        --interpreter->scope_depth;
+        qw_pdf_view_scope_free(pattern_scope);
+    }
+    entry->op_count = (uint32_t)(interpreter->op_count - entry->first_op);
+    interpreter->current_pattern = (int)interpreter->pattern_count;
+    ++interpreter->pattern_count;
+}
+
 static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
                             const uint8_t *data, size_t size) {
     interpreter->state.ctm = qw_pdf_identity();
@@ -1396,6 +1521,8 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->text_count = interpreter.text_count;
     out_list->images = interpreter.images;
     out_list->image_count = interpreter.image_count;
+    out_list->patterns = interpreter.patterns;
+    out_list->pattern_count = interpreter.pattern_count;
     qw_pdf_view_page_images_free(&page_images);
     qw_pdf_view_page_forms_free(&forms);
     qw_pdf_view_scope_free(page_scope);
@@ -1417,6 +1544,7 @@ void qw_pdf_display_list_free(QwPdfDisplayList *list) {
         free((void *)list->images[i].media_type);
     }
     free(list->images);
+    free(list->patterns);
     free(list->texts);
     free(list->strings);
     free(list->ops);

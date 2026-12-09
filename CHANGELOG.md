@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 - 2026-12-09
+
+- Tiling patterns: `/P scn` records a QwPdfRenderPattern (bbox, steps,
+  matrix, paint type) with the tile content interpreted once in pattern
+  space into an op range, and fill/stroke ops carry pattern_index (-1 for
+  solid). Consumers repeat the range per tile, clipped to the path. Adds a
+  pattern fixture and golden; ABI 10, display-list format 9.
+
+
 ## 0.12.0 - 2026-12-09
 
 - New append-only op SHADING_RADIAL (kind 31): `sh` records the two circles

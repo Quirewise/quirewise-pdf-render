@@ -1,0 +1,6 @@
+display-list version=9 page=0 ops=4
+op RECT ctm=1,0,0,1,0,0 rect=0,0,10,10
+op FILL ctm=1,0,0,1,0,0 rule=0 pattern=-1
+op RECT ctm=1,0,0,1,0,0 rect=0,0,100,100
+op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+pattern 0 bbox=0,0,10,10 xstep=10 ystep=10 paint=1 ops=0+2

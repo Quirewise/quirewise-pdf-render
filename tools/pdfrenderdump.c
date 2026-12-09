@@ -86,7 +86,8 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         break;
     case QW_PDF_RENDER_OP_FILL:
     case QW_PDF_RENDER_OP_CLIP:
-        printf(" rule=%d", op->data.paint.rule);
+        printf(" rule=%d pattern=%d", op->data.paint.rule,
+               op->data.paint.pattern_index);
         break;
     case QW_PDF_RENDER_OP_SET_FILL_COLOR:
     case QW_PDF_RENDER_OP_SET_STROKE_COLOR:
@@ -218,6 +219,14 @@ int main(int argc, char **argv) {
            page, list.op_count);
     for (i = 0u; i < list.op_count; ++i) {
         print_op(&list, &list.ops[i]);
+    }
+    for (i = 0u; i < list.pattern_count; ++i) {
+        const QwPdfRenderPattern *pattern = &list.patterns[i];
+        printf("pattern %zu bbox=%.6g,%.6g,%.6g,%.6g xstep=%.6g ystep=%.6g "
+               "paint=%d ops=%u+%u\n",
+               i, pattern->bbox[0], pattern->bbox[1], pattern->bbox[2],
+               pattern->bbox[3], pattern->xstep, pattern->ystep,
+               pattern->paint_type, pattern->first_op, pattern->op_count);
     }
     qw_pdf_display_list_free(&list);
     qw_pdf_view_close(doc);

@@ -47,6 +47,13 @@ v1 原型：用于验证显示列表结构与内容流解释管线；R2（RGBA �
 CTM。目前只支持 type 2/3 + 指数函数（FunctionType 2）；其它着色/函数类型
 暂不产出 op。
 
+## 平铺图案
+
+`/P scn` 记录 `QwPdfRenderPattern`（bbox、XStep/YStep、Matrix、
+PaintType），图案内容在图案空间解释一次并记为 op 区间；FILL/STROKE 的
+`pattern_index` 指向图案表（-1 为纯色）。消费者按步距重复该区间并裁剪到
+路径。目前只支持 PatternType 1 + PaintType 1。
+
 ## 回归基线
 
 `pdfrenderdump` 把显示列表打印成规范化摘要（op kind/CTM/几何/文本/字体/

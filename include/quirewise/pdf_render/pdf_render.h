@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 9u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 10u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 8u
+#define QW_PDF_DISPLAY_LIST_VERSION 9u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -81,6 +81,21 @@ typedef struct QwPdfRenderImageEntry {
     uint32_t height;
 } QwPdfRenderImageEntry;
 
+/* One tiling pattern recorded by an scn/SCN selection. The tile content was
+ * interpreted once in pattern space into ops [first_op, first_op + op_count);
+ * a consumer repeats that range at (i*XStep, j*YStep) offsets, transformed by
+ * `matrix` and then the fill op's CTM, clipped to the filled path. */
+typedef struct QwPdfRenderPattern {
+    double bbox[4];
+    double xstep;
+    double ystep;
+    QwPdfRenderMatrix matrix;
+    int has_matrix;
+    int paint_type;         /* 1 = coloured, 2 = uncoloured (v1: 1 only) */
+    uint32_t first_op;      /* index into QwPdfDisplayList.ops */
+    uint32_t op_count;
+} QwPdfRenderPattern;
+
 /* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
 #define QW_PDF_FILL_RULE_NONZERO 0
 #define QW_PDF_FILL_RULE_EVEN_ODD 1
@@ -110,6 +125,7 @@ typedef struct QwPdfRenderOp {
         } rect;                 /* RECT */
         struct {
             int rule;           /* FILL / CLIP */
+            int pattern_index;  /* -1 = solid; else QwPdfDisplayList.patterns */
         } paint;
         struct {
             double r;
@@ -185,6 +201,8 @@ typedef struct QwPdfDisplayList {
     size_t text_count;
     QwPdfRenderImageEntry *images; /* malloc-owned */
     size_t image_count;
+    QwPdfRenderPattern *patterns;  /* malloc-owned */
+    size_t pattern_count;
 } QwPdfDisplayList;
 
 /*
