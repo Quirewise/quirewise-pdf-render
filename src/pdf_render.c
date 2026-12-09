@@ -95,7 +95,7 @@ typedef struct QwPdfInterpreter {
     size_t image_capacity;
     const QwPdfViewPageForms *forms;
     size_t form_depth;
-    char scopes[16][64];
+    QwPdfViewScope *scopes[16];
     size_t scope_depth;
 } QwPdfInterpreter;
 
@@ -598,19 +598,12 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     {
         double advance = 0.0;
         QwStatus width_status = QW_STATUS_ERR_UNSUPPORTED;
-        if (interpreter->doc != NULL) {
-            if (interpreter->scope_depth > 0u) {
-                width_status = qw_pdf_view_text_width_scoped(
-                    interpreter->doc, interpreter->page_index,
-                    interpreter->scopes[interpreter->scope_depth - 1u],
-                    interpreter->font_name, op->data.text.size, bytes, length,
-                    &advance);
-            } else {
-                width_status = qw_pdf_view_text_width(
-                    interpreter->doc, interpreter->page_index,
-                    interpreter->font_name, op->data.text.size, bytes, length,
-                    &advance);
-            }
+        if (interpreter->doc != NULL && interpreter->scope_depth > 0u) {
+            width_status = qw_pdf_view_text_width_in_scope(
+                interpreter->doc,
+                interpreter->scopes[interpreter->scope_depth - 1u],
+                interpreter->font_name, op->data.text.size, bytes, length,
+                &advance);
         }
         if (width_status == QW_STATUS_OK) {
             interpreter->tm.e += advance;
@@ -693,8 +686,8 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         QwPdfViewImage image;
         QwPdfRenderImageEntry *entry;
         QwPdfRenderOp *op;
-        QwStatus status = qw_pdf_view_xobject_image(
-            interpreter->doc, interpreter->page_index,
+        QwStatus status = qw_pdf_view_image_in_scope(
+            interpreter->doc,
             interpreter->scopes[interpreter->scope_depth - 1u], name, &image);
         if (status != QW_STATUS_OK) {
             return;
@@ -765,19 +758,26 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
                 qw_pdf_multiply(matrix, interpreter->state.ctm);
         }
         ++interpreter->form_depth;
-        if (interpreter->scope_depth < 16u) {
-            size_t name_length = strlen(form->name);
-            if (name_length >= sizeof(interpreter->scopes[0])) {
-                name_length = sizeof(interpreter->scopes[0]) - 1u;
+        {
+            QwPdfViewScope *child = NULL;
+            const QwPdfViewScope *parent =
+                interpreter->scope_depth > 0u
+                    ? interpreter->scopes[interpreter->scope_depth - 1u]
+                    : NULL;
+            int pushed = 0;
+            if (interpreter->scope_depth < 16u && interpreter->doc != NULL &&
+                qw_pdf_view_scope_form(interpreter->doc,
+                                       interpreter->page_index, parent,
+                                       form->name, &child) == QW_STATUS_OK) {
+                interpreter->scopes[interpreter->scope_depth++] = child;
+                pushed = 1;
             }
-            memcpy(interpreter->scopes[interpreter->scope_depth], form->name,
-                   name_length);
-            interpreter->scopes[interpreter->scope_depth][name_length] = '\0';
-            ++interpreter->scope_depth;
-        }
-        qw_pdf_interpret_stream(interpreter, form->content, form->content_size);
-        if (interpreter->scope_depth > 0u) {
-            --interpreter->scope_depth;
+            qw_pdf_interpret_stream(interpreter, form->content,
+                                    form->content_size);
+            if (pushed) {
+                --interpreter->scope_depth;
+                qw_pdf_view_scope_free(child);
+            }
         }
         --interpreter->form_depth;
         interpreter->state = interpreter->stack[--interpreter->depth];
@@ -1262,8 +1262,26 @@ static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
                 qw_pdf_multiply(matrix, interpreter->state.ctm);
         }
         ++interpreter->form_depth;
-        qw_pdf_interpret_stream(interpreter, annotation->appearance,
-                                annotation->appearance_size);
+        {
+            QwPdfViewScope *child = NULL;
+            const QwPdfViewScope *parent =
+                interpreter->scope_depth > 0u
+                    ? interpreter->scopes[interpreter->scope_depth - 1u]
+                    : NULL;
+            int pushed = 0;
+            if (interpreter->scope_depth < 16u &&
+                qw_pdf_view_scope_annotation(interpreter->doc, index, parent,
+                                             i, &child) == QW_STATUS_OK) {
+                interpreter->scopes[interpreter->scope_depth++] = child;
+                pushed = 1;
+            }
+            qw_pdf_interpret_stream(interpreter, annotation->appearance,
+                                    annotation->appearance_size);
+            if (pushed) {
+                --interpreter->scope_depth;
+                qw_pdf_view_scope_free(child);
+            }
+        }
         --interpreter->form_depth;
         interpreter->state = interpreter->stack[--interpreter->depth];
     }
@@ -1277,6 +1295,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     QwPdfInterpreter interpreter;
     QwPdfViewPageImages page_images;
     QwPdfViewPageForms forms;
+    QwPdfViewScope *page_scope = NULL;
     QwStatus status;
 
     if (doc == NULL || out_list == NULL) {
@@ -1305,8 +1324,16 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
         qw_pdf_view_page_images_free(&page_images);
         return status;
     }
+    status = qw_pdf_view_scope_page(doc, index, &page_scope);
+    if (status != QW_STATUS_OK) {
+        qw_pdf_view_page_images_free(&page_images);
+        qw_pdf_view_page_forms_free(&forms);
+        return status;
+    }
     interpreter.page_images = &page_images;
     interpreter.forms = &forms;
+    interpreter.scopes[0] = page_scope;
+    interpreter.scope_depth = 1u;
     interpreter.doc = doc;
     interpreter.page_index = index;
     qw_pdf_interpret(&interpreter, content, content_size);
@@ -1321,6 +1348,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->image_count = interpreter.image_count;
     qw_pdf_view_page_images_free(&page_images);
     qw_pdf_view_page_forms_free(&forms);
+    qw_pdf_view_scope_free(page_scope);
     if (interpreter.op_count >= QW_PDF_MAX_OPS) {
         qw_pdf_display_list_free(out_list);
         return QW_STATUS_ERR_RESOURCE_LIMIT;

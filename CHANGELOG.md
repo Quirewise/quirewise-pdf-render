@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 - 2026-12-09
+
+- The interpreter now carries a chain of view resource scopes: forms create
+  a child scope (so nested forms resolve against their parent), annotation
+  appearances get their own scope, and text widths/images resolve through
+  the active scope. Behaviour on existing fixtures is unchanged; goldens
+  guard it. ABI stays 7.
+
+
 ## 0.9.0 - 2026-12-09
 
 - Annotation normal appearances (/AP /N) are painted on top of the page:
