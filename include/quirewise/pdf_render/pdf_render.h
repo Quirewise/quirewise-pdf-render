@@ -28,7 +28,7 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 6u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 7u
 
 /* Display list version; consumers reject versions they do not know. */
 #define QW_PDF_DISPLAY_LIST_VERSION 6u

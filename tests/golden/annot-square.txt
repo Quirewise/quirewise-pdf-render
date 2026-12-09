@@ -1,0 +1,5 @@
+display-list version=6 page=0 ops=4
+op RECT ctm=1,0,0,1,0,0 rect=0,0,200,200
+op FILL ctm=1,0,0,1,0,0 rule=0
+op RECT ctm=5,0,0,5,50,50 rect=0,0,10,10
+op FILL ctm=5,0,0,5,50,50 rule=0

@@ -253,6 +253,33 @@ static void test_form_resources(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_annotations(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int saw_annotation_rect = 0;
+
+    check(open_fixture(&doc, "annot-square.pdf"), "annot fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "annot page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_RECT &&
+            list.ops[i].ctm.a == 5.0 && list.ops[i].ctm.d == 5.0 &&
+            list.ops[i].ctm.e == 50.0 && list.ops[i].ctm.f == 50.0 &&
+            list.ops[i].data.rect.width == 10.0) {
+            saw_annotation_rect = 1;
+            break;
+        }
+    }
+    check(saw_annotation_rect, "appearance is placed into the annotation rect");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -261,6 +288,7 @@ int main(void) {
     test_image_ops();
     test_forms();
     test_form_resources();
+    test_annotations();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 - 2026-12-09
+
+- Annotation normal appearances (/AP /N) are painted on top of the page:
+  the appearance /BBox is mapped onto the annotation /Rect, the form /Matrix
+  is applied and the stream is interpreted with the regular pipeline.
+  State dictionaries pick /AS (or the first entry). Appearance-local
+  /Resources are not scoped yet. ABI 7; the display-list format stays 6.
+
+
 ## 0.8.0 - 2026-12-09
 
 - Golden regression for display lists: `pdfrenderdump` prints a canonical

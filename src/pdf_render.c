@@ -1204,6 +1204,72 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
     return interpreter->stop ? 0 : 1;
 }
 
+
+static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
+                                    QwPdfViewDoc *doc, size_t index) {
+    QwPdfViewPageAnnotations annotations;
+    size_t i;
+
+    memset(&annotations, 0, sizeof(annotations));
+    if (qw_pdf_view_page_annotations(doc, index, &annotations) !=
+        QW_STATUS_OK) {
+        return;
+    }
+    for (i = 0u; i < annotations.count; ++i) {
+        const QwPdfViewAnnotation *annotation = &annotations.items[i];
+        QwPdfRenderMatrix placement;
+        double sx = 1.0;
+        double sy = 1.0;
+        double tx;
+        double ty;
+
+        if (!annotation->has_appearance || annotation->appearance == NULL) {
+            continue;
+        }
+        if (interpreter->depth >= QW_PDF_MAX_DEPTH ||
+            interpreter->form_depth >= 16u) {
+            continue;
+        }
+        if (annotation->appearance_bbox.x1 > annotation->appearance_bbox.x0 &&
+            annotation->appearance_bbox.y1 > annotation->appearance_bbox.y0 &&
+            annotation->rect.x1 > annotation->rect.x0 &&
+            annotation->rect.y1 > annotation->rect.y0) {
+            sx = (annotation->rect.x1 - annotation->rect.x0) /
+                 (annotation->appearance_bbox.x1 -
+                  annotation->appearance_bbox.x0);
+            sy = (annotation->rect.y1 - annotation->rect.y0) /
+                 (annotation->appearance_bbox.y1 -
+                  annotation->appearance_bbox.y0);
+        }
+        tx = annotation->rect.x0 - annotation->appearance_bbox.x0 * sx;
+        ty = annotation->rect.y0 - annotation->appearance_bbox.y0 * sy;
+        placement = qw_pdf_translate(tx, ty);
+        placement.a = sx;
+        placement.d = sy;
+
+        interpreter->stack[interpreter->depth++] = interpreter->state;
+        interpreter->state.ctm = qw_pdf_multiply(placement,
+                                                 interpreter->state.ctm);
+        if (annotation->has_matrix) {
+            QwPdfRenderMatrix matrix;
+            matrix.a = annotation->matrix.a;
+            matrix.b = annotation->matrix.b;
+            matrix.c = annotation->matrix.c;
+            matrix.d = annotation->matrix.d;
+            matrix.e = annotation->matrix.e;
+            matrix.f = annotation->matrix.f;
+            interpreter->state.ctm =
+                qw_pdf_multiply(matrix, interpreter->state.ctm);
+        }
+        ++interpreter->form_depth;
+        qw_pdf_interpret_stream(interpreter, annotation->appearance,
+                                annotation->appearance_size);
+        --interpreter->form_depth;
+        interpreter->state = interpreter->stack[--interpreter->depth];
+    }
+    qw_pdf_view_page_annotations_free(&annotations);
+}
+
 QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
                             QwPdfDisplayList *out_list) {
     const uint8_t *content = NULL;
@@ -1244,6 +1310,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     interpreter.doc = doc;
     interpreter.page_index = index;
     qw_pdf_interpret(&interpreter, content, content_size);
+    qw_pdf_emit_annotations(&interpreter, doc, index);
     out_list->ops = interpreter.ops;
     out_list->op_count = interpreter.op_count;
     out_list->strings = interpreter.strings;
