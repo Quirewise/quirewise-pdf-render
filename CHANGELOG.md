@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 - 2026-12-09
+
+- MESH_GOURAUD also covers tensor-product patches (type 7). Adds a fixture
+  and golden; ABI and display-list format unchanged. Mesh shading now covers
+  types 4, 5, 6 and 7.
+
+
 ## 0.19.0 - 2026-12-09
 
 - MESH_GOURAUD also covers Coons patch meshes (type 6), which arrive as a

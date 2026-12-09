@@ -1235,7 +1235,7 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                     interpreter->pending_name, &shading);
                 if (shading_status == QW_STATUS_OK &&
                     (shading.type == 4 || shading.type == 5 ||
-                     shading.type == 6)) {
+                     shading.type == 6 || shading.type == 7)) {
                     qw_pdf_emit_mesh(interpreter, interpreter->pending_name);
                 } else if (shading_status == QW_STATUS_OK && shading.has_ramp) {
                     if (shading.type == 2) {
