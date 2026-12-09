@@ -178,7 +178,8 @@ static int qw_pdf_emit_ramp(QwPdfInterpreter *interpreter,
 }
 
 static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
-                                const char *name);
+                                const char *name, const double *color,
+                                size_t color_components);
 
 static int qw_pdf_is_space(uint8_t c) {
     return c == 0u || c == 9u || c == 10u || c == 12u || c == 13u || c == 32u;
@@ -1103,7 +1104,9 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
         } else if (strcmp(token.text, "scn") == 0 ||
                    strcmp(token.text, "SCN") == 0) {
             if (interpreter->has_pending_name) {
-                qw_pdf_emit_pattern(interpreter, interpreter->pending_name);
+                qw_pdf_emit_pattern(interpreter, interpreter->pending_name,
+                                    interpreter->operands,
+                                    interpreter->operand_count);
             } else {
                 interpreter->current_pattern = -1;
             }
@@ -1374,8 +1377,37 @@ static int qw_pdf_ensure_pattern_capacity(QwPdfInterpreter *interpreter) {
     return 1;
 }
 
+static void qw_pdf_paint_color_to_rgb(const double *color,
+                                      size_t components, double rgb[3]) {
+    size_t i;
+    if (color == NULL || components == 0u) {
+        rgb[0] = 0.0;
+        rgb[1] = 0.0;
+        rgb[2] = 0.0;
+        return;
+    }
+    if (components == 1u) {
+        rgb[0] = color[0];
+        rgb[1] = color[0];
+        rgb[2] = color[0];
+    } else if (components == 3u) {
+        rgb[0] = color[0];
+        rgb[1] = color[1];
+        rgb[2] = color[2];
+    } else {
+        rgb[0] = (1.0 - color[0]) * (1.0 - color[3]);
+        rgb[1] = (1.0 - color[1]) * (1.0 - color[3]);
+        rgb[2] = (1.0 - color[2]) * (1.0 - color[3]);
+    }
+    for (i = 0u; i < 3u; ++i) {
+        if (rgb[i] < 0.0) rgb[i] = 0.0;
+        if (rgb[i] > 1.0) rgb[i] = 1.0;
+    }
+}
+
 static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
-                                const char *name) {
+                                const char *name, const double *color,
+                                size_t color_components) {
     QwPdfViewPattern pattern;
     QwPdfRenderPattern *entry;
     QwPdfViewScope *pattern_scope = NULL;
@@ -1391,7 +1423,8 @@ static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
             &pattern) != QW_STATUS_OK) {
         return;
     }
-    if (pattern.type != 1 || pattern.paint_type != 1 ||
+    if (pattern.type != 1 ||
+        (pattern.paint_type != 1 && pattern.paint_type != 2) ||
         pattern.content == NULL || pattern.content_size == 0u) {
         return;
     }
@@ -1431,6 +1464,21 @@ static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
         if (interpreter->depth < QW_PDF_MAX_DEPTH) {
             interpreter->stack[interpreter->depth++] = interpreter->state;
             interpreter->state.ctm = identity;
+            if (pattern.paint_type == 2) {
+                double rgb[3];
+                QwPdfRenderOp *color_op;
+                qw_pdf_paint_color_to_rgb(color, color_components, rgb);
+                interpreter->state.fill[0] = rgb[0];
+                interpreter->state.fill[1] = rgb[1];
+                interpreter->state.fill[2] = rgb[2];
+                color_op = qw_pdf_emit(interpreter,
+                                       QW_PDF_RENDER_OP_SET_FILL_COLOR);
+                if (color_op != NULL) {
+                    color_op->data.color.r = rgb[0];
+                    color_op->data.color.g = rgb[1];
+                    color_op->data.color.b = rgb[2];
+                }
+            }
             qw_pdf_interpret_stream(interpreter, pattern.content,
                                     pattern.content_size);
             interpreter->state = interpreter->stack[--interpreter->depth];

@@ -53,7 +53,8 @@ CTM。端色之外还有 `stops/ramps` 表：FunctionType 3（stitching）按线
 `/P scn` 记录 `QwPdfRenderPattern`（bbox、XStep/YStep、Matrix、
 PaintType），图案内容在图案空间解释一次并记为 op 区间；FILL/STROKE 的
 `pattern_index` 指向图案表（-1 为纯色）。消费者按步距重复该区间并裁剪到
-路径。目前只支持 PatternType 1 + PaintType 1。
+路径。PaintType 1（着色）与 PaintType 2（未着色）均支持：未着色图案把 `scn`
+的颜色分量写成瓦片区间首个 `SET_FILL_COLOR`，重复平铺时按使用时的颜色绘制。
 
 ## 回归基线
 

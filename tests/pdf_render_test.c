@@ -440,6 +440,44 @@ static void test_sampled_shading(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_uncolored_pattern(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int color_baked = 0;
+    int fill_pattern = 0;
+
+    check(open_fixture(&doc, "tiling-uncolored.pdf"), "uncolored opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "uncolored page renders");
+    check(list.pattern_count == 1u, "one uncolored pattern");
+    if (list.pattern_count == 1u) {
+        const QwPdfRenderPattern *pattern = &list.patterns[0];
+        check(pattern->paint_type == 2, "pattern paint type");
+        for (i = 0u; i < pattern->op_count; ++i) {
+            const QwPdfRenderOp *op = &list.ops[pattern->first_op + i];
+            if (op->kind == QW_PDF_RENDER_OP_SET_FILL_COLOR &&
+                op->data.color.r == 1.0 && op->data.color.g == 0.0) {
+                color_baked = 1;
+            }
+        }
+    }
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_FILL &&
+            list.ops[i].data.paint.pattern_index == 0) {
+            fill_pattern = 1;
+        }
+    }
+    check(color_baked, "scn colour is baked into the tile range");
+    check(fill_pattern, "page fill uses the uncolored pattern");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -454,6 +492,7 @@ int main(void) {
     test_tiling_pattern();
     test_stitched_shading();
     test_sampled_shading();
+    test_uncolored_pattern();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 - 2026-12-09
+
+- Uncoloured tiling patterns (PaintType 2) are accepted: the colour operands
+  of `scn` are converted to RGB, baked as the first op of the tile range
+  (SET_FILL_COLOR) and installed in the tile's graphics state, so repeated
+  tiles paint with the colour selected at use time. ABI and format unchanged.
+
+
 ## 0.14.0 - 2026-12-09
 
 - Multi-stop shading ramps: display lists gain stops/ramps tables and shading
