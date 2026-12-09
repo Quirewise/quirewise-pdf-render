@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 2u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 3u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 2u
+#define QW_PDF_DISPLAY_LIST_VERSION 3u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -121,11 +121,12 @@ typedef struct QwPdfRenderOp {
             QwPdfRenderMatrix matrix; /* SET_TRANSFORM: the resulting CTM */
         } transform;
         struct {
-            double x;           /* baseline origin in default user space */
+            double x;           /* baseline origin in text space (matrix e/f) */
             double y;
             double size;        /* font size in points */
             uint32_t color;     /* 0xAARRGGBB, 0 = default black */
             uint32_t text_index; /* QwPdfDisplayList.texts entry */
+            QwPdfRenderMatrix matrix; /* text matrix Tm at show time */
         } text;
         struct {
             double x;           /* placement rectangle in user space */

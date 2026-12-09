@@ -62,7 +62,7 @@ static void check_records(const QwPdfDisplayList *list) {
                   (list->ops[i].kind <= QW_PDF_RENDER_OP_SET_LINE_WIDTH ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_TEXT ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_IMAGE),
-              "op kind is known to v2");
+              "op kind is known to v3");
     }
 }
 
@@ -149,7 +149,7 @@ static void test_text_ops(void) {
     if (doc == NULL) return;
     memset(&list, 0, sizeof(list));
     check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK, "text renders");
-    check(has_kind(&list, QW_PDF_RENDER_OP_TEXT), "text emits TEXT");
+    check(has_kind(&list, QW_PDF_RENDER_OP_TEXT), "BT/ET emits TEXT");
     check(list.text_count > 0u, "text table populated");
     if (list.text_count > 0u) {
         const QwPdfRenderTextEntry *entry = &list.texts[0];

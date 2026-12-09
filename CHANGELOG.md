@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-09
+
+- BT/ET interpreter: Tf/Td/TD/Tm/T*/TL/Tj/TJ/'/" now emit TEXT ops in
+  content order with the text matrix (Tm) recorded per run, literal/hex
+  string escape decoding (Latin-1 to UTF-8) and an approximate half-em
+  advance. ABI/list version 3.
+
+
 ## 0.2.0 - 2026-12-09
 
 - Display list v2: QW_PDF_RENDER_OP_TEXT and QW_PDF_RENDER_OP_IMAGE with a
