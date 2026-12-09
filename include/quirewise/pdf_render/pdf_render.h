@@ -1,0 +1,134 @@
+#ifndef QUIREWISE_PDF_RENDER_PDF_RENDER_H
+#define QUIREWISE_PDF_RENDER_PDF_RENDER_H
+
+/*
+ * Quirewise::PdfRender - PDF content stream to display list (M1, v1 subset).
+ *
+ * The display list is a versioned, append-only op format. Consumers switch on
+ * `kind` and skip a record they do not know via `size`; kinds are never reused
+ * and never renumbered.
+ *
+ * Version 1 covers the path and graphics-state subset: q/Q, cm, w, RG/rg/G/g/
+ * K/k, m/l/c/h/re, the fill/stroke/fill-stroke variants, W/W* and n.
+ * patterns, functions and annotations are planned additions; their op kinds
+ * will be appended (their numbers are deliberately left free).
+ *
+ * Coordinates are in default user space and every path/geometry op records the
+ * CTM that was in effect when the operator was issued.
+ */
+
+#include "quirewise/pdf_view/pdf_view.h"
+#include "quirewise/types/status.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Bumped only for ABI-incompatible changes to the declarations below. */
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 1u
+
+/* Display list version; consumers reject versions they do not know. */
+#define QW_PDF_DISPLAY_LIST_VERSION 1u
+
+typedef struct QwPdfRenderMatrix {
+    double a;
+    double b;
+    double c;
+    double d;
+    double e;
+    double f;
+} QwPdfRenderMatrix;
+
+typedef enum QwPdfRenderOpKind {
+    QW_PDF_RENDER_OP_MOVE_TO = 1,
+    QW_PDF_RENDER_OP_LINE_TO = 2,
+    QW_PDF_RENDER_OP_CURVE_TO = 3, /* cubic: two control points + end point */
+    QW_PDF_RENDER_OP_CLOSE_PATH = 4,
+    QW_PDF_RENDER_OP_RECT = 5,
+    QW_PDF_RENDER_OP_FILL = 6,
+    QW_PDF_RENDER_OP_STROKE = 7,
+    QW_PDF_RENDER_OP_CLIP = 8,
+    QW_PDF_RENDER_OP_END_PATH = 9, /* n: discard the path without painting */
+    QW_PDF_RENDER_OP_SAVE = 10,
+    QW_PDF_RENDER_OP_RESTORE = 11,
+    QW_PDF_RENDER_OP_SET_TRANSFORM = 12,
+    QW_PDF_RENDER_OP_SET_FILL_COLOR = 13,
+    QW_PDF_RENDER_OP_SET_STROKE_COLOR = 14,
+    QW_PDF_RENDER_OP_SET_LINE_WIDTH = 15
+} QwPdfRenderOpKind;
+
+/* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
+#define QW_PDF_FILL_RULE_NONZERO 0
+#define QW_PDF_FILL_RULE_EVEN_ODD 1
+
+typedef struct QwPdfRenderOp {
+    uint32_t kind;              /* QwPdfRenderOpKind */
+    uint32_t size;              /* sizeof(QwPdfRenderOp) in version 1 */
+    QwPdfRenderMatrix ctm;      /* transform in effect for this operator */
+    union {
+        struct {
+            double x;
+            double y;
+        } point;                /* MOVE_TO / LINE_TO */
+        struct {
+            double x1;
+            double y1;
+            double x2;
+            double y2;
+            double x3;
+            double y3;
+        } curve;                /* CURVE_TO */
+        struct {
+            double x;
+            double y;
+            double width;
+            double height;
+        } rect;                 /* RECT */
+        struct {
+            int rule;           /* FILL / CLIP */
+        } paint;
+        struct {
+            double r;
+            double g;
+            double b;
+        } color;                /* SET_FILL_COLOR / SET_STROKE_COLOR, 0..1 */
+        struct {
+            double width;
+        } line;                 /* SET_LINE_WIDTH in user space */
+        struct {
+            QwPdfRenderMatrix matrix; /* SET_TRANSFORM: the resulting CTM */
+        } transform;
+    } data;
+} QwPdfRenderOp;
+
+typedef struct QwPdfDisplayList {
+    size_t struct_size;         /* sizeof(QwPdfDisplayList) */
+    uint32_t version;           /* QW_PDF_DISPLAY_LIST_VERSION */
+    uint32_t flags;             /* reserved, 0 */
+    size_t page_index;
+    QwPdfRenderOp *ops;         /* malloc-owned, released by free */
+    size_t op_count;
+} QwPdfDisplayList;
+
+/*
+ * Interprets page `index` into a display list. Returns QW_STATUS_OK on
+ * success; QW_STATUS_ERR_SECURITY while the document is locked;
+ * QW_STATUS_ERR_RESOURCE_LIMIT when an op budget or the q/Q depth is exceeded.
+ */
+QW_API QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
+                                   QwPdfDisplayList *out_list);
+
+/* Releases a display list. Resets the struct; NULL is accepted. */
+QW_API void qw_pdf_display_list_free(QwPdfDisplayList *list);
+
+/* ABI version of the linked library. */
+QW_API uint32_t qw_pdf_render_abi_version(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* QUIREWISE_PDF_RENDER_PDF_RENDER_H */
