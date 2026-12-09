@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 - 2026-12-09
+
+- MESH_GOURAUD also covers Coons patch meshes (type 6), which arrive as a
+  tessellated grid. Adds a fixture and golden; ABI/format unchanged.
+
+
 ## 0.18.0 - 2026-12-09
 
 - MESH_GOURAUD also covers lattice shadings (type 5), sharing the vertex and
