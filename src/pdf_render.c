@@ -108,6 +108,8 @@ typedef struct QwPdfInterpreter {
     QwPdfRenderRamp *ramps;
     size_t ramp_count;
     size_t ramp_capacity;
+    const QwPdfViewPageInlineImages *inlines;
+    size_t inline_cursor;
 } QwPdfInterpreter;
 
 
@@ -1177,6 +1179,53 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                     }
                 }
             }
+        } else if (strcmp(token.text, "BI") == 0) {
+            if (interpreter->inlines != NULL &&
+                interpreter->inline_cursor < interpreter->inlines->count) {
+                const QwPdfViewInlineImage *inline_image =
+                    &interpreter->inlines->items[interpreter->inline_cursor];
+                if (inline_image->image.data != NULL &&
+                    inline_image->image.size > 0u &&
+                    qw_pdf_ensure_image_capacity(interpreter)) {
+                    QwPdfRenderImageEntry *entry =
+                        &interpreter->images[interpreter->image_count];
+                    QwPdfRenderOp *op;
+                    memset(entry, 0, sizeof(*entry));
+                    entry->data = (const uint8_t *)malloc(
+                        inline_image->image.size);
+                    if (entry->data != NULL) {
+                        memcpy((void *)entry->data, inline_image->image.data,
+                               inline_image->image.size);
+                        entry->size = inline_image->image.size;
+                        entry->media_type = qw_pdf_render_strdup(
+                            inline_image->image.media_type);
+                        entry->width = inline_image->image.width;
+                        entry->height = inline_image->image.height;
+                        op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
+                        if (op != NULL && entry->media_type != NULL) {
+                            op->data.image.x = 0.0;
+                            op->data.image.y = 0.0;
+                            op->data.image.width = 1.0;
+                            op->data.image.height = 1.0;
+                            op->data.image.image_index =
+                                (uint32_t)interpreter->image_count;
+                            ++interpreter->image_count;
+                        } else {
+                            free((void *)entry->data);
+                            free((void *)entry->media_type);
+                        }
+                    }
+                }
+                if (inline_image->end_offset <= lexer.size &&
+                    inline_image->end_offset > lexer.pos) {
+                    lexer.pos = inline_image->end_offset;
+                } else {
+                    interpreter->stop = 1;
+                }
+                ++interpreter->inline_cursor;
+            } else {
+                interpreter->stop = 1;
+            }
         } else if (strcmp(token.text, "Do") == 0) {
             if (interpreter->has_pending_name) {
                 qw_pdf_emit_image(interpreter, interpreter->pending_name);
@@ -1599,6 +1648,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     QwPdfInterpreter interpreter;
     QwPdfViewPageImages page_images;
     QwPdfViewPageForms forms;
+    QwPdfViewPageInlineImages inlines;
     QwPdfViewScope *page_scope = NULL;
     QwStatus status;
 
@@ -1619,6 +1669,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     memset(&interpreter, 0, sizeof(interpreter));
     memset(&page_images, 0, sizeof(page_images));
     memset(&forms, 0, sizeof(forms));
+    memset(&inlines, 0, sizeof(inlines));
     status = qw_pdf_view_page_images(doc, index, &page_images);
     if (status != QW_STATUS_OK) {
         return status;
@@ -1634,8 +1685,15 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
         qw_pdf_view_page_forms_free(&forms);
         return status;
     }
+    status = qw_pdf_view_page_inline_images(doc, index, &inlines);
+    if (status != QW_STATUS_OK) {
+        qw_pdf_view_page_images_free(&page_images);
+        qw_pdf_view_page_forms_free(&forms);
+        return status;
+    }
     interpreter.page_images = &page_images;
     interpreter.forms = &forms;
+    interpreter.inlines = &inlines;
     interpreter.scopes[0] = page_scope;
     interpreter.scope_depth = 1u;
     interpreter.doc = doc;
@@ -1658,6 +1716,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->ramp_count = interpreter.ramp_count;
     qw_pdf_view_page_images_free(&page_images);
     qw_pdf_view_page_forms_free(&forms);
+    qw_pdf_view_page_inline_images_free(&inlines);
     qw_pdf_view_scope_free(page_scope);
     if (interpreter.op_count >= QW_PDF_MAX_OPS) {
         qw_pdf_display_list_free(out_list);

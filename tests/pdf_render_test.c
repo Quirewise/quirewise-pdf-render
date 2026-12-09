@@ -478,6 +478,43 @@ static void test_uncolored_pattern(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_inline_images(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int seen = 0;
+
+    check(open_fixture(&doc, "inline-image.pdf"), "inline opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "inline page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_IMAGE) {
+            uint32_t index = list.ops[i].data.image.image_index;
+            check(index < list.image_count, "inline image index");
+            if (index < list.image_count) {
+                check(list.images[index].size == 6u, "inline payload");
+                check(list.images[index].media_type != NULL &&
+                          strcmp(list.images[index].media_type,
+                                 "application/octet-stream") == 0,
+                      "inline media");
+            }
+            check(list.ops[i].ctm.a == 10.0 && list.ops[i].ctm.e == 20.0,
+                  "inline CTM");
+            check(list.ops[i].data.image.width == 1.0,
+                  "inline unit square");
+            seen = 1;
+            break;
+        }
+    }
+    check(seen, "inline image op");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -493,6 +530,7 @@ int main(void) {
     test_stitched_shading();
     test_sampled_shading();
     test_uncolored_pattern();
+    test_inline_images();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

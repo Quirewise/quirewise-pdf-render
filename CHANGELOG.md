@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 - 2026-12-09
+
+- Inline images: on BI the interpreter takes the next scanned inline image
+  from the view snapshot, emits an IMAGE op with the unit square and the
+  current CTM, then resumes lexing at the recorded EI offset. ABI 12.
+
+
 ## 0.15.0 - 2026-12-09
 
 - Uncoloured tiling patterns (PaintType 2) are accepted: the colour operands

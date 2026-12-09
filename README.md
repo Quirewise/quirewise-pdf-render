@@ -40,6 +40,12 @@ target_link_libraries(app PRIVATE Quirewise::PdfRender)
 v1 原型：用于验证显示列表结构与内容流解释管线；R2（RGBA 输出）仍待应用层确认
 归属 M0 还是 M1。
 
+## 内联图像
+
+`BI … ID <data> EI` 由 view 扫描并给出偏移与载荷；解释器在 `BI` 处产出
+`IMAGE`（单位正方形 + 当时 CTM），然后从 `EI` 之后继续词法。目前支持
+无过滤样本与 DCTDecode。
+
 ## 阴影
 
 `sh` 在显示列表里产出 `SHADING_AXIAL`（kind 30，轴向端点）或
