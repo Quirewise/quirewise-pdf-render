@@ -65,9 +65,16 @@ typedef struct QwPdfInterpreter {
     int has_pending_name;
     uint8_t pending_string[512];
     size_t pending_length;
-    uint8_t array_buffer[1024];
-    size_t array_length;
+    struct {
+        int is_number;
+        double number;
+        uint8_t bytes[512];
+        size_t length;
+    } elements[64];
+    size_t element_count;
     int in_array;
+    QwPdfViewDoc *doc;
+    size_t page_index;
     char font_name[64];
     double font_size;
     QwPdfRenderMatrix tm;
@@ -584,9 +591,17 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     op->data.text.text_index = (uint32_t)interpreter->text_count;
     op->data.text.matrix = interpreter->tm;
     ++interpreter->text_count;
-    /* Advance approximated until glyph widths are wired: half an em per shown
-     * byte keeps consecutive Tj runs from overlapping. */
-    interpreter->tm.e += 0.5 * op->data.text.size * (double)length_utf8;
+    {
+        double advance = 0.0;
+        if (interpreter->doc != NULL &&
+            qw_pdf_view_text_width(interpreter->doc, interpreter->page_index,
+                                   interpreter->font_name, op->data.text.size,
+                                   bytes, length, &advance) == QW_STATUS_OK) {
+            interpreter->tm.e += advance;
+        } else {
+            interpreter->tm.e += 0.5 * op->data.text.size * (double)length_utf8;
+        }
+    }
 }
 
 
@@ -678,6 +693,15 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
 
     while (!interpreter->stop && qw_pdf_lexer_next(&lexer, &token)) {
         if (token.kind == QW_PDF_TOK_NUMBER) {
+            if (interpreter->in_array) {
+                if (interpreter->element_count < 64u) {
+                    interpreter->elements[interpreter->element_count].is_number = 1;
+                    interpreter->elements[interpreter->element_count].number =
+                        token.number;
+                    ++interpreter->element_count;
+                }
+                continue;
+            }
             if (interpreter->operand_count < QW_PDF_MAX_OPERANDS) {
                 interpreter->operands[interpreter->operand_count++] =
                     token.number;
@@ -696,12 +720,16 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
         }
         if (token.kind == QW_PDF_TOK_STRING) {
             if (interpreter->in_array) {
-                if (interpreter->array_length + token.length <=
-                    sizeof(interpreter->array_buffer)) {
-                    memcpy(interpreter->array_buffer +
-                               interpreter->array_length,
-                           token.bytes, token.length);
-                    interpreter->array_length += token.length;
+                if (interpreter->element_count < 64u) {
+                    size_t copy = token.length;
+                    if (copy > sizeof(interpreter->elements[0].bytes)) {
+                        copy = sizeof(interpreter->elements[0].bytes);
+                    }
+                    memcpy(interpreter->elements[interpreter->element_count].bytes,
+                           token.bytes, copy);
+                    interpreter->elements[interpreter->element_count].is_number = 0;
+                    interpreter->elements[interpreter->element_count].length = copy;
+                    ++interpreter->element_count;
                 }
             } else {
                 if (token.length <= sizeof(interpreter->pending_string)) {
@@ -715,7 +743,7 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
         if (token.kind == QW_PDF_TOK_OTHER) {
             if (strcmp(token.text, "[") == 0) {
                 interpreter->in_array = 1;
-                interpreter->array_length = 0u;
+                interpreter->element_count = 0u;
             } else if (strcmp(token.text, "]") == 0) {
                 interpreter->in_array = 0;
             }
@@ -851,8 +879,21 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
             qw_pdf_show_text(interpreter, interpreter->pending_string,
                              interpreter->pending_length);
         } else if (strcmp(token.text, "TJ") == 0) {
-            qw_pdf_show_text(interpreter, interpreter->array_buffer,
-                             interpreter->array_length);
+            size_t element;
+            double font_size = interpreter->font_size > 0.0
+                                   ? interpreter->font_size
+                                   : 10.0;
+            for (element = 0u; element < interpreter->element_count;
+                 ++element) {
+                if (interpreter->elements[element].is_number) {
+                    interpreter->tm.e -= interpreter->elements[element].number /
+                                         1000.0 * font_size;
+                } else {
+                    qw_pdf_show_text(interpreter,
+                                     interpreter->elements[element].bytes,
+                                     interpreter->elements[element].length);
+                }
+            }
         } else if (strcmp(token.text, "'") == 0) {
             interpreter->tlm =
                 qw_pdf_multiply(qw_pdf_translate(0.0, -interpreter->leading),
@@ -1042,7 +1083,7 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
         interpreter->pending_length = 0u;
         interpreter->pending_name[0] = '\0';
         if (!interpreter->in_array) {
-            interpreter->array_length = 0u;
+            interpreter->element_count = 0u;
         }
     }
     return interpreter->stop ? 0 : 1;
@@ -1077,6 +1118,8 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
         return status;
     }
     interpreter.page_images = &page_images;
+    interpreter.doc = doc;
+    interpreter.page_index = index;
     qw_pdf_interpret(&interpreter, content, content_size);
     out_list->ops = interpreter.ops;
     out_list->op_count = interpreter.op_count;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-09
+
+- Text advances are measured: the interpreter calls the view package's font
+  width lookup (simple /Widths/MissingWidth, Type0 /W/DW) and falls back to
+  half an em when a font resource cannot be resolved. TJ array numbers shift
+  the text matrix directly. ABI/list version 5.
+
+
 ## 0.4.0 - 2026-12-09
 
 - IMAGE ops are emitted where Do appears, in content order, with the unit
