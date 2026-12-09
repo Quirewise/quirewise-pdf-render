@@ -95,6 +95,8 @@ typedef struct QwPdfInterpreter {
     size_t image_capacity;
     const QwPdfViewPageForms *forms;
     size_t form_depth;
+    char scopes[16][64];
+    size_t scope_depth;
 } QwPdfInterpreter;
 
 static int qw_pdf_is_space(uint8_t c) {
@@ -595,10 +597,22 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     ++interpreter->text_count;
     {
         double advance = 0.0;
-        if (interpreter->doc != NULL &&
-            qw_pdf_view_text_width(interpreter->doc, interpreter->page_index,
-                                   interpreter->font_name, op->data.text.size,
-                                   bytes, length, &advance) == QW_STATUS_OK) {
+        QwStatus width_status = QW_STATUS_ERR_UNSUPPORTED;
+        if (interpreter->doc != NULL) {
+            if (interpreter->scope_depth > 0u) {
+                width_status = qw_pdf_view_text_width_scoped(
+                    interpreter->doc, interpreter->page_index,
+                    interpreter->scopes[interpreter->scope_depth - 1u],
+                    interpreter->font_name, op->data.text.size, bytes, length,
+                    &advance);
+            } else {
+                width_status = qw_pdf_view_text_width(
+                    interpreter->doc, interpreter->page_index,
+                    interpreter->font_name, op->data.text.size, bytes, length,
+                    &advance);
+            }
+        }
+        if (width_status == QW_STATUS_OK) {
             interpreter->tm.e += advance;
         } else {
             interpreter->tm.e += 0.5 * op->data.text.size * (double)length_utf8;
@@ -675,6 +689,47 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         ++interpreter->image_count;
         return;
     }
+    if (interpreter->doc != NULL && interpreter->scope_depth > 0u) {
+        QwPdfViewImage image;
+        QwPdfRenderImageEntry *entry;
+        QwPdfRenderOp *op;
+        QwStatus status = qw_pdf_view_xobject_image(
+            interpreter->doc, interpreter->page_index,
+            interpreter->scopes[interpreter->scope_depth - 1u], name, &image);
+        if (status != QW_STATUS_OK) {
+            return;
+        }
+        if (!qw_pdf_ensure_image_capacity(interpreter)) {
+            qw_pdf_view_image_free(&image);
+            return;
+        }
+        entry = &interpreter->images[interpreter->image_count];
+        memset(entry, 0, sizeof(*entry));
+        entry->data = (const uint8_t *)malloc(image.size);
+        if (entry->data == NULL) {
+            qw_pdf_view_image_free(&image);
+            interpreter->stop = 1;
+            return;
+        }
+        memcpy((void *)entry->data, image.data, image.size);
+        entry->size = image.size;
+        entry->media_type = qw_pdf_render_strdup(image.media_type);
+        entry->width = image.width;
+        entry->height = image.height;
+        qw_pdf_view_image_free(&image);
+        op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
+        if (op == NULL) {
+            free((void *)entry->data);
+            free((void *)entry->media_type);
+            return;
+        }
+        op->data.image.x = 0.0;
+        op->data.image.y = 0.0;
+        op->data.image.width = 1.0;
+        op->data.image.height = 1.0;
+        op->data.image.image_index = (uint32_t)interpreter->image_count;
+        ++interpreter->image_count;
+    }
 }
 
 
@@ -710,7 +765,20 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
                 qw_pdf_multiply(matrix, interpreter->state.ctm);
         }
         ++interpreter->form_depth;
+        if (interpreter->scope_depth < 16u) {
+            size_t name_length = strlen(form->name);
+            if (name_length >= sizeof(interpreter->scopes[0])) {
+                name_length = sizeof(interpreter->scopes[0]) - 1u;
+            }
+            memcpy(interpreter->scopes[interpreter->scope_depth], form->name,
+                   name_length);
+            interpreter->scopes[interpreter->scope_depth][name_length] = '\0';
+            ++interpreter->scope_depth;
+        }
         qw_pdf_interpret_stream(interpreter, form->content, form->content_size);
+        if (interpreter->scope_depth > 0u) {
+            --interpreter->scope_depth;
+        }
         --interpreter->form_depth;
         interpreter->state = interpreter->stack[--interpreter->depth];
         return;

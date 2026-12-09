@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 - 2026-12-09
+
+- Form-local resources are used: text width resolves the font against the
+  current form's /Resources and images inside a form are fetched from that
+  scope. The form name is tracked as a scope stack (depth 16). ABI/list stay
+  at 6; this is a behaviour fix.
+
+
 ## 0.6.0 - 2026-12-09
 
 - Form XObjects are expanded recursively: their filters-decoded content is

@@ -215,6 +215,44 @@ static void test_forms(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_form_resources(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    double first_x = 0.0;
+    double second_x = 0.0;
+    int seen = 0;
+
+    check(open_fixture(&doc, "form-text.pdf"), "form-text opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "form-text renders");
+    check(has_kind(&list, QW_PDF_RENDER_OP_TEXT),
+          "form text emits TEXT");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind != QW_PDF_RENDER_OP_TEXT) {
+            continue;
+        }
+        if (seen == 0) {
+            first_x = list.ops[i].data.text.x;
+            seen = 1;
+        } else if (seen == 1) {
+            second_x = list.ops[i].data.text.x;
+            seen = 2;
+        }
+    }
+    check(seen == 2, "two form text runs");
+    if (seen == 2) {
+        check(second_x - first_x > 15.5 && second_x - first_x < 15.7,
+              "advance uses the form font widths");
+    }
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -222,6 +260,7 @@ int main(void) {
     test_text_ops();
     test_image_ops();
     test_forms();
+    test_form_resources();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);
