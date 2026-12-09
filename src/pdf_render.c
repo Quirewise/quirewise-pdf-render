@@ -861,6 +861,8 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         entry->media_type = qw_pdf_render_strdup(source->media_type);
         entry->width = source->width;
         entry->height = source->height;
+        entry->bits_per_component = source->bits_per_component;
+        entry->color_components = source->color_components;
         op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
         if (op == NULL) {
             free((void *)entry->data);
@@ -902,6 +904,8 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         entry->media_type = qw_pdf_render_strdup(image.media_type);
         entry->width = image.width;
         entry->height = image.height;
+        entry->bits_per_component = image.bits_per_component;
+        entry->color_components = image.color_components;
         qw_pdf_view_image_free(&image);
         op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
         if (op == NULL) {
@@ -1309,6 +1313,10 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                             inline_image->image.media_type);
                         entry->width = inline_image->image.width;
                         entry->height = inline_image->image.height;
+                        entry->bits_per_component =
+                            inline_image->image.bits_per_component;
+                        entry->color_components =
+                            inline_image->image.color_components;
                         op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
                         if (op != NULL && entry->media_type != NULL) {
                             op->data.image.x = 0.0;

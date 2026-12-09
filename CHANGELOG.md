@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0 - 2026-12-09
+
+- Image table entries now carry bits_per_component and color_components, so
+  consumers can interpret raw sample payloads without extra lookups. ABI 14,
+  display-list format 12 (goldens regenerated).
+
+
 ## 0.20.0 - 2026-12-09
 
 - MESH_GOURAUD also covers tensor-product patches (type 7). Adds a fixture

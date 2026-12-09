@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 13u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 14u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 11u
+#define QW_PDF_DISPLAY_LIST_VERSION 12u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -80,6 +80,8 @@ typedef struct QwPdfRenderImageEntry {
     const char *media_type; /* malloc-owned, e.g. "image/png" */
     uint32_t width;
     uint32_t height;
+    int bits_per_component; /* raw samples: 1/2/4/8/16 */
+    int color_components;   /* raw samples: 1/3/4 */
 } QwPdfRenderImageEntry;
 
 /* One tiling pattern recorded by an scn/SCN selection. The tile content was

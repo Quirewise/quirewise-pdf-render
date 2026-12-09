@@ -1,4 +1,4 @@
-display-list version=11 page=0 ops=8
+display-list version=12 page=0 ops=8
 op SET_STROKE_COLOR ctm=1,0,0,1,0,0 color=0,0,0
 op MOVE_TO ctm=1,0,0,1,0,0 point=22,8
 op CURVE_TO ctm=1,0,0,1,0,0 curve=22,11.31,19.31,14,16,14
