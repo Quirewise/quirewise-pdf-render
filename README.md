@@ -39,3 +39,14 @@ target_link_libraries(app PRIVATE Quirewise::PdfRender)
 
 v1 原型：用于验证显示列表结构与内容流解释管线；R2（RGBA 输出）仍待应用层确认
 归属 M0 还是 M1。
+
+## 回归基线
+
+`pdfrenderdump` 把显示列表打印成规范化摘要（op kind/CTM/几何/文本/字体/
+图像 media 与 FNV-1a 载荷哈希），`tests/pdf_render_golden.py` 与
+`tests/golden/*.txt` 逐夹具对比。格式有意变更后用：
+
+```powershell
+$env:QW_UPDATE_GOLDEN = "1"
+python tests/pdf_render_golden.py <pdfrenderdump> tests/data/pdf tests/golden
+```

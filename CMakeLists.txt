@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRender VERSION 0.7.0 LANGUAGES C)
+project(QuirewisePdfRender VERSION 0.8.0 LANGUAGES C)
 
 # Quirewise PDF render: content stream -> versioned display list (v1 subset).
 # Depends on the view package for document handles and decoded page content.
@@ -9,6 +9,7 @@ include(CMakePackageConfigHelpers)
 include(CTest)
 
 option(QUIREWISE_PDF_RENDER_BUILD_SHARED "Build as a shared library" OFF)
+option(QUIREWISE_PDF_RENDER_BUILD_TOOL "Build the pdfrenderdump golden tool" ON)
 
 if(QUIREWISE_PDF_RENDER_BUILD_SHARED)
     set(QW_LIBRARY_TYPE SHARED)
@@ -94,6 +95,17 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRenderConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QuirewisePdfRender)
 
+if(QUIREWISE_PDF_RENDER_BUILD_TOOL)
+    add_executable(pdfrenderdump tools/pdfrenderdump.c)
+    target_compile_features(pdfrenderdump PRIVATE c_std_11)
+    target_link_libraries(pdfrenderdump PRIVATE Quirewise::PdfRender)
+    if(MSVC)
+        target_compile_options(pdfrenderdump PRIVATE /W4)
+    else()
+        target_compile_options(pdfrenderdump PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
+
 if(BUILD_TESTING)
     add_executable(quirewise_pdf_render_test tests/pdf_render_test.c)
     target_compile_features(quirewise_pdf_render_test PRIVATE c_std_11)
@@ -106,4 +118,17 @@ if(BUILD_TESTING)
     add_test(NAME quirewise_pdf_render_test COMMAND quirewise_pdf_render_test)
     set_tests_properties(quirewise_pdf_render_test PROPERTIES
         ENVIRONMENT "QW_PDF_RENDER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
+    if(TARGET pdfrenderdump)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME quirewise_pdf_render_golden
+                COMMAND "${Python3_EXECUTABLE}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/pdf_render_golden.py"
+                        "$<TARGET_FILE:pdfrenderdump>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+        else()
+            message(STATUS "Python3 not found; quirewise_pdf_render_golden is skipped")
+        endif()
+    endif()
 endif()

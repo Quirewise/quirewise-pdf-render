@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 - 2026-12-09
+
+- Golden regression for display lists: `pdfrenderdump` prints a canonical
+  digest (kind, CTM, geometry, text/font, image media + FNV-1a payload hash)
+  and `tests/pdf_render_golden.py` compares it with checked-in files for
+  every fixture (encrypted fixtures stay in the unit test). Set
+  QW_UPDATE_GOLDEN=1 to regenerate after an intentional format change.
+
+
 ## 0.7.0 - 2026-12-09
 
 - Form-local resources are used: text width resolves the font against the
