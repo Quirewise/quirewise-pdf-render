@@ -110,7 +110,16 @@ typedef struct QwPdfInterpreter {
     size_t ramp_capacity;
     const QwPdfViewPageInlineImages *inlines;
     size_t inline_cursor;
+    QwPdfRenderMeshVertex *mesh_vertices;
+    size_t mesh_vertex_count;
+    size_t mesh_vertex_capacity;
+    QwPdfRenderMeshTriangle *mesh_triangles;
+    size_t mesh_triangle_count;
+    size_t mesh_triangle_capacity;
 } QwPdfInterpreter;
+
+static QwPdfRenderOp *qw_pdf_emit(QwPdfInterpreter *interpreter,
+                                  uint32_t kind);
 
 
 static int qw_pdf_emit_ramp(QwPdfInterpreter *interpreter,
@@ -179,9 +188,104 @@ static int qw_pdf_emit_ramp(QwPdfInterpreter *interpreter,
     return 1;
 }
 
+
+static int qw_pdf_ensure_mesh_capacity(QwPdfInterpreter *interpreter,
+                                       size_t vertices, size_t triangles) {
+    if (interpreter->mesh_vertex_count + vertices >
+        interpreter->mesh_vertex_capacity) {
+        size_t next = interpreter->mesh_vertex_capacity == 0u
+                          ? 16u
+                          : interpreter->mesh_vertex_capacity;
+        QwPdfRenderMeshVertex *grown;
+        while (next < interpreter->mesh_vertex_count + vertices) {
+            next *= 2u;
+        }
+        grown = (QwPdfRenderMeshVertex *)realloc(
+            interpreter->mesh_vertices, next * sizeof(QwPdfRenderMeshVertex));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->mesh_vertices = grown;
+        interpreter->mesh_vertex_capacity = next;
+    }
+    if (interpreter->mesh_triangle_count + triangles >
+        interpreter->mesh_triangle_capacity) {
+        size_t next = interpreter->mesh_triangle_capacity == 0u
+                          ? 16u
+                          : interpreter->mesh_triangle_capacity;
+        QwPdfRenderMeshTriangle *grown;
+        while (next < interpreter->mesh_triangle_count + triangles) {
+            next *= 2u;
+        }
+        grown = (QwPdfRenderMeshTriangle *)realloc(
+            interpreter->mesh_triangles,
+            next * sizeof(QwPdfRenderMeshTriangle));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->mesh_triangles = grown;
+        interpreter->mesh_triangle_capacity = next;
+    }
+    return 1;
+}
+
+static void qw_pdf_emit_mesh(QwPdfInterpreter *interpreter, const char *name) {
+    QwPdfViewMesh mesh;
+    QwPdfRenderOp *op;
+    size_t i;
+
+    if (interpreter->doc == NULL || interpreter->scope_depth == 0u) {
+        return;
+    }
+    memset(&mesh, 0, sizeof(mesh));
+    if (qw_pdf_view_mesh_in_scope(
+            interpreter->doc,
+            interpreter->scopes[interpreter->scope_depth - 1u], name,
+            &mesh) != QW_STATUS_OK) {
+        return;
+    }
+    if (mesh.triangle_count == 0u ||
+        !qw_pdf_ensure_mesh_capacity(interpreter, mesh.vertex_count,
+                                     mesh.triangle_count)) {
+        qw_pdf_view_mesh_free(&mesh);
+        return;
+    }
+    op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_MESH_GOURAUD);
+    if (op == NULL) {
+        qw_pdf_view_mesh_free(&mesh);
+        return;
+    }
+    op->data.mesh.first_vertex = (uint32_t)interpreter->mesh_vertex_count;
+    op->data.mesh.vertex_count = (uint32_t)mesh.vertex_count;
+    op->data.mesh.first_triangle = (uint32_t)interpreter->mesh_triangle_count;
+    op->data.mesh.triangle_count = (uint32_t)mesh.triangle_count;
+    for (i = 0u; i < mesh.vertex_count; ++i) {
+        QwPdfRenderMeshVertex *vertex =
+            &interpreter->mesh_vertices[interpreter->mesh_vertex_count + i];
+        vertex->x = mesh.vertices[i].x;
+        vertex->y = mesh.vertices[i].y;
+        vertex->r = mesh.vertices[i].rgb[0];
+        vertex->g = mesh.vertices[i].rgb[1];
+        vertex->b = mesh.vertices[i].rgb[2];
+    }
+    for (i = 0u; i < mesh.triangle_count; ++i) {
+        QwPdfRenderMeshTriangle *triangle =
+            &interpreter->mesh_triangles[interpreter->mesh_triangle_count + i];
+        triangle->v0 = mesh.triangles[i].v0;
+        triangle->v1 = mesh.triangles[i].v1;
+        triangle->v2 = mesh.triangles[i].v2;
+    }
+    interpreter->mesh_vertex_count += mesh.vertex_count;
+    interpreter->mesh_triangle_count += mesh.triangle_count;
+    qw_pdf_view_mesh_free(&mesh);
+}
+
 static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
                                 const char *name, const double *color,
                                 size_t color_components);
+
 
 static int qw_pdf_is_space(uint8_t c) {
     return c == 0u || c == 9u || c == 10u || c == 12u || c == 13u || c == 32u;
@@ -1125,11 +1229,13 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
             if (interpreter->has_pending_name && interpreter->doc != NULL &&
                 interpreter->scope_depth > 0u) {
                 QwPdfViewShading shading;
-                if (qw_pdf_view_shading_in_scope(
-                        interpreter->doc,
-                        interpreter->scopes[interpreter->scope_depth - 1u],
-                        interpreter->pending_name, &shading) == QW_STATUS_OK &&
-                    shading.has_ramp) {
+                QwStatus shading_status = qw_pdf_view_shading_in_scope(
+                    interpreter->doc,
+                    interpreter->scopes[interpreter->scope_depth - 1u],
+                    interpreter->pending_name, &shading);
+                if (shading_status == QW_STATUS_OK && shading.type == 4) {
+                    qw_pdf_emit_mesh(interpreter, interpreter->pending_name);
+                } else if (shading_status == QW_STATUS_OK && shading.has_ramp) {
                     if (shading.type == 2) {
                         QwPdfRenderOp *op = qw_pdf_emit(
                             interpreter, QW_PDF_RENDER_OP_SHADING_AXIAL);
@@ -1714,6 +1820,10 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->stop_count = interpreter.stop_count;
     out_list->ramps = interpreter.ramps;
     out_list->ramp_count = interpreter.ramp_count;
+    out_list->mesh_vertices = interpreter.mesh_vertices;
+    out_list->mesh_vertex_count = interpreter.mesh_vertex_count;
+    out_list->mesh_triangles = interpreter.mesh_triangles;
+    out_list->mesh_triangle_count = interpreter.mesh_triangle_count;
     qw_pdf_view_page_images_free(&page_images);
     qw_pdf_view_page_forms_free(&forms);
     qw_pdf_view_page_inline_images_free(&inlines);
@@ -1739,6 +1849,8 @@ void qw_pdf_display_list_free(QwPdfDisplayList *list) {
     free(list->patterns);
     free(list->stops);
     free(list->ramps);
+    free(list->mesh_vertices);
+    free(list->mesh_triangles);
     free(list->texts);
     free(list->strings);
     free(list->ops);

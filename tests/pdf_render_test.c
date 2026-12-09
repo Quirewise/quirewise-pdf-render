@@ -63,7 +63,8 @@ static void check_records(const QwPdfDisplayList *list) {
                    list->ops[i].kind == QW_PDF_RENDER_OP_TEXT ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_IMAGE ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_AXIAL ||
-                   list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_RADIAL),
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_RADIAL ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_MESH_GOURAUD),
               "op kind is known to the current ABI");
     }
 }
@@ -515,6 +516,38 @@ static void test_inline_images(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_mesh(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int seen = 0;
+
+    check(open_fixture(&doc, "mesh-gouraud.pdf"), "mesh opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "mesh page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_MESH_GOURAUD) {
+            check(list.ops[i].data.mesh.vertex_count == 3u,
+                  "mesh vertex count");
+            check(list.ops[i].data.mesh.triangle_count == 1u,
+                  "mesh triangle count");
+            check(list.mesh_vertex_count >= 3u, "mesh vertex table");
+            check(list.mesh_triangles[0].v0 == 0u &&
+                      list.mesh_triangles[0].v2 == 2u,
+                  "triangle indices");
+            seen = 1;
+            break;
+        }
+    }
+    check(seen, "mesh op emitted");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -531,6 +564,7 @@ int main(void) {
     test_sampled_shading();
     test_uncolored_pattern();
     test_inline_images();
+    test_mesh();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

@@ -63,6 +63,7 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_IMAGE: return "IMAGE";
     case QW_PDF_RENDER_OP_SHADING_AXIAL: return "SHADING_AXIAL";
     case QW_PDF_RENDER_OP_SHADING_RADIAL: return "SHADING_RADIAL";
+    case QW_PDF_RENDER_OP_MESH_GOURAUD: return "MESH_GOURAUD";
     default: return "UNKNOWN";
     }
 }
@@ -162,6 +163,11 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
                op->data.shading_radial.extend0,
                op->data.shading_radial.extend1,
                op->data.shading_radial.ramp_index);
+        break;
+    case QW_PDF_RENDER_OP_MESH_GOURAUD:
+        printf(" vertices=%u+%u triangles=%u+%u", op->data.mesh.first_vertex,
+               op->data.mesh.vertex_count, op->data.mesh.first_triangle,
+               op->data.mesh.triangle_count);
         break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 - 2026-12-09
+
+- New append-only op MESH_GOURAUD (kind 40) with vertex/triangle tables in
+  the display list: `sh` on a type 4 stream emits the mesh with the CTM.
+  Adds a mesh fixture and golden; ABI 13, display-list format 11 (16 fixtures
+  regenerated).
+
+
 ## 0.16.0 - 2026-12-09
 
 - Inline images: on BI the interpreter takes the next scanned inline image

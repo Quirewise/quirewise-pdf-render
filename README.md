@@ -62,6 +62,12 @@ PaintType），图案内容在图案空间解释一次并记为 op 区间；FILL
 路径。PaintType 1（着色）与 PaintType 2（未着色）均支持：未着色图案把 `scn`
 的颜色分量写成瓦片区间首个 `SET_FILL_COLOR`，重复平铺时按使用时的颜色绘制。
 
+## 网格阴影
+
+`sh` 对 ShadingType 4 产出 `MESH_GOURAUD`（kind 40）：显示列表带
+`mesh_vertices`（位置 + RGB）与 `mesh_triangles`（索引）表，op 记录区间；
+消费者按三角形做 Gouraud 插值。其它网格类型（5/6/7）暂不产出。
+
 ## 回归基线
 
 `pdfrenderdump` 把显示列表打印成规范化摘要（op kind/CTM/几何/文本/字体/

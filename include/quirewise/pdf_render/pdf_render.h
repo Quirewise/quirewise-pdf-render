@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 12u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 13u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 10u
+#define QW_PDF_DISPLAY_LIST_VERSION 11u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -61,7 +61,8 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_TEXT = 20,
     QW_PDF_RENDER_OP_IMAGE = 21,
     QW_PDF_RENDER_OP_SHADING_AXIAL = 30,
-    QW_PDF_RENDER_OP_SHADING_RADIAL = 31
+    QW_PDF_RENDER_OP_SHADING_RADIAL = 31,
+    QW_PDF_RENDER_OP_MESH_GOURAUD = 40
 } QwPdfRenderOpKind;
 
 /* One text string in the display list's string blob. */
@@ -110,6 +111,22 @@ typedef struct QwPdfRenderRamp {
     uint32_t first_stop;    /* index into QwPdfDisplayList.stops */
     uint32_t stop_count;
 } QwPdfRenderRamp;
+
+/* Gouraud mesh tables. A MESH_GOURAUD op references a vertex range and a
+ * triangle range; triangles index vertices and each vertex carries its RGB. */
+typedef struct QwPdfRenderMeshVertex {
+    double x;
+    double y;
+    double r;
+    double g;
+    double b;
+} QwPdfRenderMeshVertex;
+
+typedef struct QwPdfRenderMeshTriangle {
+    uint32_t v0;
+    uint32_t v1;
+    uint32_t v2;
+} QwPdfRenderMeshTriangle;
 
 /* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
 #define QW_PDF_FILL_RULE_NONZERO 0
@@ -202,6 +219,12 @@ typedef struct QwPdfRenderOp {
             int extend1;
             uint32_t ramp_index; /* QwPdfDisplayList.ramps entry */
         } shading_radial;
+        struct {
+            uint32_t first_vertex;
+            uint32_t vertex_count;
+            uint32_t first_triangle;
+            uint32_t triangle_count;
+        } mesh;
     } data;
 } QwPdfRenderOp;
 
@@ -224,6 +247,10 @@ typedef struct QwPdfDisplayList {
     size_t stop_count;
     QwPdfRenderRamp *ramps;        /* malloc-owned */
     size_t ramp_count;
+    QwPdfRenderMeshVertex *mesh_vertices; /* malloc-owned */
+    size_t mesh_vertex_count;
+    QwPdfRenderMeshTriangle *mesh_triangles; /* malloc-owned */
+    size_t mesh_triangle_count;
 } QwPdfDisplayList;
 
 /*
