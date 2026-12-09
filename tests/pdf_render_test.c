@@ -62,7 +62,8 @@ static void check_records(const QwPdfDisplayList *list) {
                   (list->ops[i].kind <= QW_PDF_RENDER_OP_SET_LINE_WIDTH ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_TEXT ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_IMAGE ||
-                   list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_AXIAL),
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_AXIAL ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_RADIAL),
               "op kind is known to the current ABI");
     }
 }
@@ -312,6 +313,39 @@ static void test_shading(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_radial_shading(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int seen = 0;
+
+    check(open_fixture(&doc, "shading-radial.pdf"), "radial fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "radial page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_SHADING_RADIAL) {
+            check(list.ops[i].ctm.e == 10.0 && list.ops[i].ctm.f == 20.0,
+                  "radial carries the CTM");
+            check(list.ops[i].data.shading_radial.radius1 == 100.0,
+                  "radial radius");
+            check(list.ops[i].data.shading_radial.r0 == 1.0 &&
+                      list.ops[i].data.shading_radial.b1 == 1.0,
+                  "radial colours");
+            check(list.ops[i].data.shading_radial.extend1 == 0,
+                  "radial extend flags");
+            seen = 1;
+            break;
+        }
+    }
+    check(seen, "radial op emitted");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -322,6 +356,7 @@ int main(void) {
     test_form_resources();
     test_annotations();
     test_shading();
+    test_radial_shading();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

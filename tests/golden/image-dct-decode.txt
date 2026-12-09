@@ -1,4 +1,4 @@
-display-list version=7 page=0 ops=4
+display-list version=8 page=0 ops=4
 op SAVE ctm=1,0,0,1,0,0
 op SET_TRANSFORM ctm=1,0,0,1,0,0 matrix=32,0,0,24,0,0
 op IMAGE ctm=32,0,0,24,0,0 rect=0,0,1,1 media=image/jpeg size=1147 width=32 height=24 hash=50996811506ba954

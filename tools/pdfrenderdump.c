@@ -62,6 +62,7 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_TEXT: return "TEXT";
     case QW_PDF_RENDER_OP_IMAGE: return "IMAGE";
     case QW_PDF_RENDER_OP_SHADING_AXIAL: return "SHADING_AXIAL";
+    case QW_PDF_RENDER_OP_SHADING_RADIAL: return "SHADING_RADIAL";
     default: return "UNKNOWN";
     }
 }
@@ -143,6 +144,20 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
                op->data.shading.b0, op->data.shading.r1, op->data.shading.g1,
                op->data.shading.b1, op->data.shading.exponent,
                op->data.shading.extend0, op->data.shading.extend1);
+        break;
+    case QW_PDF_RENDER_OP_SHADING_RADIAL:
+        printf(" circles=%.6g,%.6g,%.6g,%.6g,%.6g,%.6g "
+               "colors=%.6g,%.6g,%.6g->%.6g,%.6g,%.6g exponent=%.6g extend=%d,%d",
+               op->data.shading_radial.x0, op->data.shading_radial.y0,
+               op->data.shading_radial.radius0, op->data.shading_radial.x1,
+               op->data.shading_radial.y1,
+               op->data.shading_radial.radius1,
+               op->data.shading_radial.r0, op->data.shading_radial.g0,
+               op->data.shading_radial.b0, op->data.shading_radial.r1,
+               op->data.shading_radial.g1, op->data.shading_radial.b1,
+               op->data.shading_radial.exponent,
+               op->data.shading_radial.extend0,
+               op->data.shading_radial.extend1);
         break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =

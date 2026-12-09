@@ -42,9 +42,10 @@ v1 原型：用于验证显示列表结构与内容流解释管线；R2（RGBA �
 
 ## 阴影
 
-`sh` 在显示列表里产出 `SHADING_AXIAL`（kind 30）：轴向端点、两个 RGB
-端色、函数指数、extend 与 CTM。目前只支持轴向（type 2）+ 指数函数
-（type 2）；其它着色类型暂不产出 op。
+`sh` 在显示列表里产出 `SHADING_AXIAL`（kind 30，轴向端点）或
+`SHADING_RADIAL`（kind 31，两个圆）：两个 RGB 端色、函数指数、extend 与
+CTM。目前只支持 type 2/3 + 指数函数（FunctionType 2）；其它着色/函数类型
+暂不产出 op。
 
 ## 回归基线
 

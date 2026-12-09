@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 - 2026-12-09
+
+- New append-only op SHADING_RADIAL (kind 31): `sh` records the two circles
+(x0 y0 r0 x1 y1 r1), RGB endpoints, exponent, extend flags and CTM.
+  ABI 9; display-list format 8 (goldens regenerated, 10 fixtures).
+
+
 ## 0.11.0 - 2026-12-09
 
 - New append-only op SHADING_AXIAL (kind 30): `sh` resolves the shading in
