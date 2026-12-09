@@ -1,6 +1,6 @@
 display-list version=12 page=0 ops=5
 op RECT ctm=1,0,0,1,0,0 rect=4,2,10,4
 op CLIP ctm=1,0,0,1,0,0 rule=0 pattern=0
-op SET_STROKE_COLOR ctm=1,0,0,1,0,0 color=0,0,1
+op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=0,0,1
 op RECT ctm=1,0,0,1,0,0 rect=2,2,12,4
 op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0

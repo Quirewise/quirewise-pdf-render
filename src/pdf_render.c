@@ -1100,12 +1100,16 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
             if (qw_pdf_operand(interpreter, 0u, &b) &&
                 qw_pdf_operand(interpreter, 1u, &g) &&
                 qw_pdf_operand(interpreter, 2u, &r)) {
-                qw_pdf_set_color(interpreter, token.text[0] == 'R', r, g, b);
+                qw_pdf_set_color(interpreter,
+                                 token.text[0] >= 'a' && token.text[0] <= 'z',
+                                 r, g, b);
             }
         } else if (strcmp(token.text, "G") == 0 || strcmp(token.text, "g") == 0) {
             double v;
             if (qw_pdf_operand(interpreter, 0u, &v)) {
-                qw_pdf_set_color(interpreter, token.text[0] == 'G', v, v, v);
+                qw_pdf_set_color(interpreter,
+                                 token.text[0] >= 'a' && token.text[0] <= 'z',
+                                 v, v, v);
             }
         } else if (strcmp(token.text, "K") == 0 || strcmp(token.text, "k") == 0) {
             double c, m, y, k, r, g, b;
@@ -1114,7 +1118,9 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                 qw_pdf_operand(interpreter, 2u, &m) &&
                 qw_pdf_operand(interpreter, 3u, &c)) {
                 qw_pdf_cmyk(c, m, y, k, &r, &g, &b);
-                qw_pdf_set_color(interpreter, token.text[0] == 'K', r, g, b);
+                qw_pdf_set_color(interpreter,
+                                 token.text[0] >= 'a' && token.text[0] <= 'z',
+                                 r, g, b);
             }
         } else if (strcmp(token.text, "BT") == 0) {
             interpreter->text_active = 1;

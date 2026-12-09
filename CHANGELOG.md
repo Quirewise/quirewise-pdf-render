@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 - 2026-12-09
+
+- Fix: colour operators were case-inverted (lowercase rg/g/k emitted stroke
+  colours, uppercase emitted fill). Lowercase now sets the fill colour and
+  uppercase the stroke colour, as the spec requires. Goldens regenerated.
+  ABI and display-list format are unchanged.
+
+
 ## 0.21.0 - 2026-12-09
 
 - Image table entries now carry bits_per_component and color_components, so
