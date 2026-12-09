@@ -81,6 +81,11 @@ typedef struct QwPdfInterpreter {
     QwPdfRenderTextEntry *texts;
     size_t text_count;
     size_t text_capacity;
+    /* page image table and emitted image entries */
+    const QwPdfViewPageImages *page_images;
+    QwPdfRenderImageEntry *images;
+    size_t image_count;
+    size_t image_capacity;
 } QwPdfInterpreter;
 
 static int qw_pdf_is_space(uint8_t c) {
@@ -584,6 +589,77 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     interpreter->tm.e += 0.5 * op->data.text.size * (double)length_utf8;
 }
 
+
+static int qw_pdf_ensure_image_capacity(QwPdfInterpreter *interpreter) {
+    if (interpreter->image_count < interpreter->image_capacity) {
+        return 1;
+    }
+    {
+        size_t next = interpreter->image_capacity == 0u
+                          ? 4u
+                          : interpreter->image_capacity * 2u;
+        QwPdfRenderImageEntry *grown = (QwPdfRenderImageEntry *)realloc(
+            interpreter->images, next * sizeof(QwPdfRenderImageEntry));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->images = grown;
+        interpreter->image_capacity = next;
+    }
+    return 1;
+}
+
+static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
+                              const char *name) {
+    size_t i;
+
+    if (interpreter->page_images == NULL || name == NULL ||
+        name[0] == '\0') {
+        return;
+    }
+    for (i = 0u; i < interpreter->page_images->count; ++i) {
+        const QwPdfViewImage *source = &interpreter->page_images->items[i];
+        QwPdfRenderImageEntry *entry;
+        QwPdfRenderOp *op;
+
+        if (source->name == NULL || strcmp(source->name, name) != 0) {
+            continue;
+        }
+        if (source->data == NULL || source->size == 0u) {
+            return;
+        }
+        if (!qw_pdf_ensure_image_capacity(interpreter)) {
+            return;
+        }
+        entry = &interpreter->images[interpreter->image_count];
+        memset(entry, 0, sizeof(*entry));
+        entry->data = (const uint8_t *)malloc(source->size);
+        if (entry->data == NULL) {
+            interpreter->stop = 1;
+            return;
+        }
+        memcpy((void *)entry->data, source->data, source->size);
+        entry->size = source->size;
+        entry->media_type = qw_pdf_render_strdup(source->media_type);
+        entry->width = source->width;
+        entry->height = source->height;
+        op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
+        if (op == NULL) {
+            free((void *)entry->data);
+            free((void *)entry->media_type);
+            return;
+        }
+        op->data.image.x = 0.0;
+        op->data.image.y = 0.0;
+        op->data.image.width = 1.0;
+        op->data.image.height = 1.0;
+        op->data.image.image_index = (uint32_t)interpreter->image_count;
+        ++interpreter->image_count;
+        return;
+    }
+}
+
 static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
                             const uint8_t *data, size_t size) {
     QwPdfLexer lexer;
@@ -795,6 +871,10 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
             interpreter->tm = interpreter->tlm;
             qw_pdf_show_text(interpreter, interpreter->pending_string,
                              interpreter->pending_length);
+        } else if (strcmp(token.text, "Do") == 0) {
+            if (interpreter->has_pending_name) {
+                qw_pdf_emit_image(interpreter, interpreter->pending_name);
+            }
         } else if (strcmp(token.text, "m") == 0) {
             double x, y;
             if (qw_pdf_operand(interpreter, 0u, &y) &&
@@ -973,6 +1053,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     const uint8_t *content = NULL;
     size_t content_size = 0u;
     QwPdfInterpreter interpreter;
+    QwPdfViewPageImages page_images;
     QwStatus status;
 
     if (doc == NULL || out_list == NULL) {
@@ -990,94 +1071,25 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
         return QW_STATUS_OK;
     }
     memset(&interpreter, 0, sizeof(interpreter));
+    memset(&page_images, 0, sizeof(page_images));
+    status = qw_pdf_view_page_images(doc, index, &page_images);
+    if (status != QW_STATUS_OK) {
+        return status;
+    }
+    interpreter.page_images = &page_images;
     qw_pdf_interpret(&interpreter, content, content_size);
     out_list->ops = interpreter.ops;
     out_list->op_count = interpreter.op_count;
-    if (interpreter.op_count >= QW_PDF_MAX_OPS) {
-        qw_pdf_display_list_free(out_list);
-        return QW_STATUS_ERR_RESOURCE_LIMIT;
-    }
     out_list->strings = interpreter.strings;
     out_list->strings_size = interpreter.strings_size;
     out_list->texts = interpreter.texts;
     out_list->text_count = interpreter.text_count;
-    {
-        QwPdfViewPageText snapshot;
-        QwPdfRenderImageEntry *images = NULL;
-        size_t image_count = 0u;
-        size_t image_index = 0u;
-        size_t i;
-        size_t total;
-
-        memset(&snapshot, 0, sizeof(snapshot));
-        status = qw_pdf_view_page_text(doc, index, &snapshot);
-        if (status != QW_STATUS_OK) {
-            qw_pdf_display_list_free(out_list);
-            return status;
-        }
-        for (i = 0u; i < snapshot.run_count; ++i) {
-            const QwPdfViewRun *run = &snapshot.runs[i];
-            if (run->is_image && run->image_data != NULL) {
-                ++image_count;
-            }
-        }
-        total = out_list->op_count + image_count;
-        if (total > QW_PDF_MAX_OPS) {
-            qw_pdf_view_page_text_free(&snapshot);
-            qw_pdf_display_list_free(out_list);
-            return QW_STATUS_ERR_RESOURCE_LIMIT;
-        }
-        if (image_count > 0u) {
-            QwPdfRenderOp *ops = (QwPdfRenderOp *)realloc(
-                out_list->ops, total * sizeof(QwPdfRenderOp));
-            images = (QwPdfRenderImageEntry *)calloc(
-                image_count, sizeof(QwPdfRenderImageEntry));
-            if (ops == NULL || images == NULL) {
-                free(images);
-                qw_pdf_view_page_text_free(&snapshot);
-                qw_pdf_display_list_free(out_list);
-                return QW_STATUS_ERR_OUT_OF_MEMORY;
-            }
-            out_list->ops = ops;
-        }
-        for (i = 0u; i < snapshot.run_count; ++i) {
-            const QwPdfViewRun *run = &snapshot.runs[i];
-            QwPdfRenderImageEntry *entry;
-            QwPdfRenderOp *op;
-
-            if (!run->is_image || run->image_data == NULL) {
-                continue;
-            }
-            entry = &images[image_index];
-            entry->data = (const uint8_t *)malloc(run->image_size);
-            if (entry->data == NULL) {
-                qw_pdf_view_page_text_free(&snapshot);
-                qw_pdf_display_list_free(out_list);
-                return QW_STATUS_ERR_OUT_OF_MEMORY;
-            }
-            memcpy((void *)entry->data, run->image_data, run->image_size);
-            entry->size = run->image_size;
-            entry->media_type = run->image_media_type != NULL
-                                    ? qw_pdf_render_strdup(
-                                          run->image_media_type)
-                                    : NULL;
-            entry->width = run->image_width;
-            entry->height = run->image_height;
-            op = &out_list->ops[out_list->op_count++];
-            memset(op, 0, sizeof(*op));
-            op->kind = QW_PDF_RENDER_OP_IMAGE;
-            op->size = (uint32_t)sizeof(QwPdfRenderOp);
-            op->ctm = qw_pdf_identity();
-            op->data.image.x = run->bbox.x0;
-            op->data.image.y = run->bbox.y0;
-            op->data.image.width = run->bbox.x1 - run->bbox.x0;
-            op->data.image.height = run->bbox.y1 - run->bbox.y0;
-            op->data.image.image_index = (uint32_t)image_index;
-            ++image_index;
-        }
-        out_list->images = images;
-        out_list->image_count = image_count;
-        qw_pdf_view_page_text_free(&snapshot);
+    out_list->images = interpreter.images;
+    out_list->image_count = interpreter.image_count;
+    qw_pdf_view_page_images_free(&page_images);
+    if (interpreter.op_count >= QW_PDF_MAX_OPS) {
+        qw_pdf_display_list_free(out_list);
+        return QW_STATUS_ERR_RESOURCE_LIMIT;
     }
     return QW_STATUS_OK;
 }

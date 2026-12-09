@@ -10,8 +10,8 @@ v1 覆盖路径与图形状态：
 - 每条路径/几何 op 记录当时的 CTM；
 - TEXT 由 BT/ET 解释器在内容顺序中发出（Tf/Td/TD/Tm/T*/TL/Tj/TJ/'/"），
   记录 Tm 矩阵、字号、颜色与字符串表；字宽尚未接入，advance 用半 em 近似；
-- IMAGE 仍来自 view 的 run 快照，排在路径/文本 op 之后（v3 已知限制，
-  等 Do/Image XObject 解释）。
+- IMAGE 在 Do 出现处发出（内容顺序），放置用单位正方形 + 当时 CTM；载荷
+  来自页面图像表，编解码载荷保持原始 media type；Form XObject 暂不展开。
 
 显示列表格式是长期 ABI：op 只追加、编号不复用、每个记录带 `kind`/`size`，
 未知 op 由消费者按 `size` 跳过。v1 的 `size == sizeof(QwPdfRenderOp)`。

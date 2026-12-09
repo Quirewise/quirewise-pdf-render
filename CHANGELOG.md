@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-09
+
+- IMAGE ops are emitted where Do appears, in content order, with the unit
+  square placement and the CTM in effect. The payload comes from the page
+  image table, so codec streams keep their original media type (jpeg, jp2,
+  ccitt, jbig2) instead of the re-encoded PNG.
+- Form XObjects are still not traversed: their Do is ignored. ABI/list
+  version 4.
+
+
 ## 0.3.0 - 2026-12-09
 
 - BT/ET interpreter: Tf/Td/TD/Tm/T*/TL/Tj/TJ/'/" now emit TEXT ops in

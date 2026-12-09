@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 3u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 4u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 3u
+#define QW_PDF_DISPLAY_LIST_VERSION 4u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -129,7 +129,7 @@ typedef struct QwPdfRenderOp {
             QwPdfRenderMatrix matrix; /* text matrix Tm at show time */
         } text;
         struct {
-            double x;           /* placement rectangle in user space */
+            double x;           /* unit-square placement in user space */
             double y;
             double width;
             double height;

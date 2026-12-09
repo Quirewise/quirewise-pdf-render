@@ -178,6 +178,8 @@ static void test_image_ops(void) {
         const QwPdfRenderImageEntry *entry = &list.images[0];
         check(entry->data != NULL && entry->size > 0u, "image payload");
         check(entry->media_type != NULL, "image media type");
+        check(strcmp(entry->media_type, "image/jpeg") == 0,
+              "encoded codec payload keeps its media type");
         check(entry->width > 0u && entry->height > 0u, "image dimensions");
     }
     check_records(&list);
