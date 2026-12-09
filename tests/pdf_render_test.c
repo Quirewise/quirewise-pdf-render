@@ -548,6 +548,34 @@ static void test_mesh(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_mesh_lattice(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int seen = 0;
+
+    check(open_fixture(&doc, "mesh-lattice.pdf"), "lattice opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "lattice page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_MESH_GOURAUD) {
+            check(list.ops[i].data.mesh.triangle_count == 2u,
+                  "lattice triangle count");
+            check(list.ops[i].data.mesh.vertex_count == 4u,
+                  "lattice vertex count");
+            seen = 1;
+            break;
+        }
+    }
+    check(seen, "lattice mesh op");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -565,6 +593,7 @@ int main(void) {
     test_uncolored_pattern();
     test_inline_images();
     test_mesh();
+    test_mesh_lattice();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 - 2026-12-09
+
+- MESH_GOURAUD also covers lattice shadings (type 5), sharing the vertex and
+  triangle tables. Adds a lattice fixture and golden; ABI and format stay at
+  13/11.
+
+
 ## 0.17.0 - 2026-12-09
 
 - New append-only op MESH_GOURAUD (kind 40) with vertex/triangle tables in

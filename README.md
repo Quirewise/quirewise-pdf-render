@@ -64,9 +64,10 @@ PaintType），图案内容在图案空间解释一次并记为 op 区间；FILL
 
 ## 网格阴影
 
-`sh` 对 ShadingType 4 产出 `MESH_GOURAUD`（kind 40）：显示列表带
+`sh` 对 ShadingType 4/5 产出 `MESH_GOURAUD`（kind 40）：显示列表带
 `mesh_vertices`（位置 + RGB）与 `mesh_triangles`（索引）表，op 记录区间；
-消费者按三角形做 Gouraud 插值。其它网格类型（5/6/7）暂不产出。
+消费者按三角形做 Gouraud 插值。type 5 按 /VerticesPerRow 展开为格点三角形；
+type 6/7 暂不产出。
 
 ## 回归基线
 
