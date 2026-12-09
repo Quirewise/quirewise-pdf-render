@@ -411,6 +411,35 @@ static void test_stitched_shading(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_sampled_shading(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int seen = 0;
+
+    check(open_fixture(&doc, "shading-sampled.pdf"), "sampled opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "sampled page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_SHADING_AXIAL) {
+            uint32_t ramp = list.ops[i].data.shading.ramp_index;
+            check(ramp < list.ramp_count, "sampled ramp index");
+            if (ramp < list.ramp_count) {
+                check(list.ramps[ramp].stop_count == 4u, "four ramp stops");
+            }
+            seen = 1;
+            break;
+        }
+    }
+    check(seen, "sampled shading op");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
@@ -424,6 +453,7 @@ int main(void) {
     test_radial_shading();
     test_tiling_pattern();
     test_stitched_shading();
+    test_sampled_shading();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);
