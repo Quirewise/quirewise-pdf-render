@@ -1,4 +1,4 @@
-display-list version=6 page=0 ops=5
+display-list version=7 page=0 ops=5
 op RECT ctm=1,0,0,1,0,0 rect=4,2,10,4
 op CLIP ctm=1,0,0,1,0,0 rule=0
 op SET_STROKE_COLOR ctm=1,0,0,1,0,0 color=0,0,1

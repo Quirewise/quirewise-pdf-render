@@ -61,6 +61,7 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_SET_LINE_WIDTH: return "SET_LINE_WIDTH";
     case QW_PDF_RENDER_OP_TEXT: return "TEXT";
     case QW_PDF_RENDER_OP_IMAGE: return "IMAGE";
+    case QW_PDF_RENDER_OP_SHADING_AXIAL: return "SHADING_AXIAL";
     default: return "UNKNOWN";
     }
 }
@@ -134,6 +135,15 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         }
         break;
     }
+    case QW_PDF_RENDER_OP_SHADING_AXIAL:
+        printf(" coords=%.6g,%.6g,%.6g,%.6g colors=%.6g,%.6g,%.6g->%.6g,%.6g,%.6g "
+               "exponent=%.6g extend=%d,%d",
+               op->data.shading.x0, op->data.shading.y0, op->data.shading.x1,
+               op->data.shading.y1, op->data.shading.r0, op->data.shading.g0,
+               op->data.shading.b0, op->data.shading.r1, op->data.shading.g1,
+               op->data.shading.b1, op->data.shading.exponent,
+               op->data.shading.extend0, op->data.shading.extend1);
+        break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =
             &list->images[op->data.image.image_index];

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 - 2026-12-09
+
+- New append-only op SHADING_AXIAL (kind 30): `sh` resolves the shading in
+  the current scope and records the axial coordinates, the two RGB endpoint
+  colours, the function exponent, the extend flags and the CTM. ABI 8;
+  display-list format 7 (goldens regenerated).
+
+
 ## 0.10.0 - 2026-12-09
 
 - The interpreter now carries a chain of view resource scopes: forms create

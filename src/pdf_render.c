@@ -1014,6 +1014,34 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
             interpreter->tm = interpreter->tlm;
             qw_pdf_show_text(interpreter, interpreter->pending_string,
                              interpreter->pending_length);
+        } else if (strcmp(token.text, "sh") == 0) {
+            if (interpreter->has_pending_name && interpreter->doc != NULL &&
+                interpreter->scope_depth > 0u) {
+                QwPdfViewShading shading;
+                if (qw_pdf_view_shading_in_scope(
+                        interpreter->doc,
+                        interpreter->scopes[interpreter->scope_depth - 1u],
+                        interpreter->pending_name, &shading) == QW_STATUS_OK &&
+                    shading.has_ramp) {
+                    QwPdfRenderOp *op = qw_pdf_emit(
+                        interpreter, QW_PDF_RENDER_OP_SHADING_AXIAL);
+                    if (op != NULL) {
+                        op->data.shading.x0 = shading.coords[0];
+                        op->data.shading.y0 = shading.coords[1];
+                        op->data.shading.x1 = shading.coords[2];
+                        op->data.shading.y1 = shading.coords[3];
+                        op->data.shading.r0 = shading.c0[0];
+                        op->data.shading.g0 = shading.c0[1];
+                        op->data.shading.b0 = shading.c0[2];
+                        op->data.shading.r1 = shading.c1[0];
+                        op->data.shading.g1 = shading.c1[1];
+                        op->data.shading.b1 = shading.c1[2];
+                        op->data.shading.exponent = shading.exponent;
+                        op->data.shading.extend0 = shading.extend[0];
+                        op->data.shading.extend1 = shading.extend[1];
+                    }
+                }
+            }
         } else if (strcmp(token.text, "Do") == 0) {
             if (interpreter->has_pending_name) {
                 qw_pdf_emit_image(interpreter, interpreter->pending_name);

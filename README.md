@@ -40,6 +40,12 @@ target_link_libraries(app PRIVATE Quirewise::PdfRender)
 v1 原型：用于验证显示列表结构与内容流解释管线；R2（RGBA 输出）仍待应用层确认
 归属 M0 还是 M1。
 
+## 阴影
+
+`sh` 在显示列表里产出 `SHADING_AXIAL`（kind 30）：轴向端点、两个 RGB
+端色、函数指数、extend 与 CTM。目前只支持轴向（type 2）+ 指数函数
+（type 2）；其它着色类型暂不产出 op。
+
 ## 回归基线
 
 `pdfrenderdump` 把显示列表打印成规范化摘要（op kind/CTM/几何/文本/字体/

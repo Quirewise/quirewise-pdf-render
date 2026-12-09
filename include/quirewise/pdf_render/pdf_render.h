@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 7u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 8u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 6u
+#define QW_PDF_DISPLAY_LIST_VERSION 7u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -59,7 +59,8 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_SET_STROKE_COLOR = 14,
     QW_PDF_RENDER_OP_SET_LINE_WIDTH = 15,
     QW_PDF_RENDER_OP_TEXT = 20,
-    QW_PDF_RENDER_OP_IMAGE = 21
+    QW_PDF_RENDER_OP_IMAGE = 21,
+    QW_PDF_RENDER_OP_SHADING_AXIAL = 30
 } QwPdfRenderOpKind;
 
 /* One text string in the display list's string blob. */
@@ -135,6 +136,21 @@ typedef struct QwPdfRenderOp {
             double height;
             uint32_t image_index; /* QwPdfDisplayList.images entry */
         } image;
+        struct {
+            double x0;          /* axial endpoints in shading space */
+            double y0;
+            double x1;
+            double y1;
+            double r0;          /* start colour, 0..1 */
+            double g0;
+            double b0;
+            double r1;          /* end colour, 0..1 */
+            double g1;
+            double b1;
+            double exponent;    /* function /N */
+            int extend0;
+            int extend1;
+        } shading;
     } data;
 } QwPdfRenderOp;
 
