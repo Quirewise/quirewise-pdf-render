@@ -93,6 +93,8 @@ typedef struct QwPdfInterpreter {
     QwPdfRenderImageEntry *images;
     size_t image_count;
     size_t image_capacity;
+    const QwPdfViewPageForms *forms;
+    size_t form_depth;
 } QwPdfInterpreter;
 
 static int qw_pdf_is_space(uint8_t c) {
@@ -675,22 +677,54 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
     }
 }
 
-static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
-                            const uint8_t *data, size_t size) {
+
+static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
+                                    const uint8_t *data, size_t size);
+
+static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
+                             const char *name) {
+    size_t i;
+
+    if (interpreter->forms == NULL || name == NULL || name[0] == '\0' ||
+        interpreter->form_depth >= 16u ||
+        interpreter->depth >= QW_PDF_MAX_DEPTH) {
+        return;
+    }
+    for (i = 0u; i < interpreter->forms->count; ++i) {
+        const QwPdfViewForm *form = &interpreter->forms->items[i];
+        QwPdfRenderMatrix matrix;
+
+        if (form->content == NULL || form->name == NULL ||
+            strcmp(form->name, name) != 0) {
+            continue;
+        }
+        interpreter->stack[interpreter->depth++] = interpreter->state;
+        if (form->has_matrix) {
+            matrix.a = form->matrix.a;
+            matrix.b = form->matrix.b;
+            matrix.c = form->matrix.c;
+            matrix.d = form->matrix.d;
+            matrix.e = form->matrix.e;
+            matrix.f = form->matrix.f;
+            interpreter->state.ctm =
+                qw_pdf_multiply(matrix, interpreter->state.ctm);
+        }
+        ++interpreter->form_depth;
+        qw_pdf_interpret_stream(interpreter, form->content, form->content_size);
+        --interpreter->form_depth;
+        interpreter->state = interpreter->stack[--interpreter->depth];
+        return;
+    }
+}
+
+static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
+                                    const uint8_t *data, size_t size) {
     QwPdfLexer lexer;
     QwPdfToken token;
 
     lexer.data = data;
     lexer.size = size;
     lexer.pos = 0u;
-    interpreter->state.ctm = qw_pdf_identity();
-    interpreter->state.fill[0] = 0.0;
-    interpreter->state.fill[1] = 0.0;
-    interpreter->state.fill[2] = 0.0;
-    memcpy(interpreter->state.stroke, interpreter->state.fill,
-           sizeof(interpreter->state.stroke));
-    interpreter->state.line_width = 1.0;
-
     while (!interpreter->stop && qw_pdf_lexer_next(&lexer, &token)) {
         if (token.kind == QW_PDF_TOK_NUMBER) {
             if (interpreter->in_array) {
@@ -915,6 +949,7 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
         } else if (strcmp(token.text, "Do") == 0) {
             if (interpreter->has_pending_name) {
                 qw_pdf_emit_image(interpreter, interpreter->pending_name);
+                qw_pdf_emit_form(interpreter, interpreter->pending_name);
             }
         } else if (strcmp(token.text, "m") == 0) {
             double x, y;
@@ -1086,6 +1121,18 @@ static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
             interpreter->element_count = 0u;
         }
     }
+}
+
+static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
+                            const uint8_t *data, size_t size) {
+    interpreter->state.ctm = qw_pdf_identity();
+    interpreter->state.fill[0] = 0.0;
+    interpreter->state.fill[1] = 0.0;
+    interpreter->state.fill[2] = 0.0;
+    memcpy(interpreter->state.stroke, interpreter->state.fill,
+           sizeof(interpreter->state.stroke));
+    interpreter->state.line_width = 1.0;
+    qw_pdf_interpret_stream(interpreter, data, size);
     return interpreter->stop ? 0 : 1;
 }
 
@@ -1095,6 +1142,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     size_t content_size = 0u;
     QwPdfInterpreter interpreter;
     QwPdfViewPageImages page_images;
+    QwPdfViewPageForms forms;
     QwStatus status;
 
     if (doc == NULL || out_list == NULL) {
@@ -1113,11 +1161,18 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     }
     memset(&interpreter, 0, sizeof(interpreter));
     memset(&page_images, 0, sizeof(page_images));
+    memset(&forms, 0, sizeof(forms));
     status = qw_pdf_view_page_images(doc, index, &page_images);
     if (status != QW_STATUS_OK) {
         return status;
     }
+    status = qw_pdf_view_page_forms(doc, index, &forms);
+    if (status != QW_STATUS_OK) {
+        qw_pdf_view_page_images_free(&page_images);
+        return status;
+    }
     interpreter.page_images = &page_images;
+    interpreter.forms = &forms;
     interpreter.doc = doc;
     interpreter.page_index = index;
     qw_pdf_interpret(&interpreter, content, content_size);
@@ -1130,6 +1185,7 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->images = interpreter.images;
     out_list->image_count = interpreter.image_count;
     qw_pdf_view_page_images_free(&page_images);
+    qw_pdf_view_page_forms_free(&forms);
     if (interpreter.op_count >= QW_PDF_MAX_OPS) {
         qw_pdf_display_list_free(out_list);
         return QW_STATUS_ERR_RESOURCE_LIMIT;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 - 2026-12-09
+
+- Form XObjects are expanded recursively: their filters-decoded content is
+  interpreted with /Matrix concatenated into the CTM, the graphics state is
+  saved/restored around the form and recursion is capped at 16. Form-local
+  resources are not consulted yet (fonts fall back to half an em when the
+  name does not resolve against the page). ABI/list version 6.
+
+
 ## 0.5.0 - 2026-12-09
 
 - Text advances are measured: the interpreter calls the view package's font
