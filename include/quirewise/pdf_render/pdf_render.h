@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 14u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 15u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 12u
+#define QW_PDF_DISPLAY_LIST_VERSION 13u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -62,7 +62,10 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_IMAGE = 21,
     QW_PDF_RENDER_OP_SHADING_AXIAL = 30,
     QW_PDF_RENDER_OP_SHADING_RADIAL = 31,
-    QW_PDF_RENDER_OP_MESH_GOURAUD = 40
+    QW_PDF_RENDER_OP_MESH_GOURAUD = 40,
+    QW_PDF_RENDER_OP_SET_FILL_ALPHA = 50,
+    QW_PDF_RENDER_OP_SET_STROKE_ALPHA = 51,
+    QW_PDF_RENDER_OP_SET_BLEND_MODE = 52
 } QwPdfRenderOpKind;
 
 /* One text string in the display list's string blob. */
@@ -129,6 +132,27 @@ typedef struct QwPdfRenderMeshTriangle {
     uint32_t v1;
     uint32_t v2;
 } QwPdfRenderMeshTriangle;
+
+/* Blend modes recorded from ExtGState /BM. */
+typedef enum QwPdfBlendMode {
+    QW_PDF_BLEND_NORMAL = 0,
+    QW_PDF_BLEND_MULTIPLY = 1,
+    QW_PDF_BLEND_SCREEN = 2,
+    QW_PDF_BLEND_OVERLAY = 3,
+    QW_PDF_BLEND_DARKEN = 4,
+    QW_PDF_BLEND_LIGHTEN = 5,
+    QW_PDF_BLEND_COLOR_DODGE = 6,
+    QW_PDF_BLEND_COLOR_BURN = 7,
+    QW_PDF_BLEND_HARD_LIGHT = 8,
+    QW_PDF_BLEND_SOFT_LIGHT = 9,
+    QW_PDF_BLEND_DIFFERENCE = 10,
+    QW_PDF_BLEND_EXCLUSION = 11,
+    QW_PDF_BLEND_HUE = 12,
+    QW_PDF_BLEND_SATURATION = 13,
+    QW_PDF_BLEND_COLOR = 14,
+    QW_PDF_BLEND_LUMINOSITY = 15,
+    QW_PDF_BLEND_UNKNOWN = 16
+} QwPdfBlendMode;
 
 /* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
 #define QW_PDF_FILL_RULE_NONZERO 0
@@ -227,6 +251,12 @@ typedef struct QwPdfRenderOp {
             uint32_t first_triangle;
             uint32_t triangle_count;
         } mesh;
+        struct {
+            double alpha;       /* 0..1 constant alpha (ca / CA) */
+        } alpha;
+        struct {
+            int mode;           /* QwPdfBlendMode */
+        } blend;
     } data;
 } QwPdfRenderOp;
 

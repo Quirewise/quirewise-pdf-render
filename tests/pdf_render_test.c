@@ -632,6 +632,36 @@ static void test_mesh_tensor(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_alpha(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int saw_fill_alpha = 0;
+    int saw_blend = 0;
+
+    check(open_fixture(&doc, "alpha-fill.pdf"), "alpha fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "alpha page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_SET_FILL_ALPHA &&
+            list.ops[i].data.alpha.alpha == 0.5) {
+            saw_fill_alpha = 1;
+        }
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_SET_BLEND_MODE &&
+            list.ops[i].data.blend.mode == QW_PDF_BLEND_MULTIPLY) {
+            saw_blend = 1;
+        }
+    }
+    check(saw_fill_alpha, "fill alpha op");
+    check(saw_blend, "blend mode op");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();

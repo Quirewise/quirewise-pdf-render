@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0 - 2026-12-09
+
+- Transparency state: `gs` emits SET_FILL_ALPHA, SET_STROKE_ALPHA and
+  SET_BLEND_MODE (kind 50-52) from the ExtGState; blend names map to
+  QwPdfBlendMode. ABI 15, display-list format 13 (goldens regenerated).
+
+
 ## 0.22.0 - 2026-12-09
 
 - Fix: colour operators were case-inverted (lowercase rg/g/k emitted stroke

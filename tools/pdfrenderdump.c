@@ -64,6 +64,9 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_SHADING_AXIAL: return "SHADING_AXIAL";
     case QW_PDF_RENDER_OP_SHADING_RADIAL: return "SHADING_RADIAL";
     case QW_PDF_RENDER_OP_MESH_GOURAUD: return "MESH_GOURAUD";
+    case QW_PDF_RENDER_OP_SET_FILL_ALPHA: return "SET_FILL_ALPHA";
+    case QW_PDF_RENDER_OP_SET_STROKE_ALPHA: return "SET_STROKE_ALPHA";
+    case QW_PDF_RENDER_OP_SET_BLEND_MODE: return "SET_BLEND_MODE";
     default: return "UNKNOWN";
     }
 }
@@ -168,6 +171,13 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         printf(" vertices=%u+%u triangles=%u+%u", op->data.mesh.first_vertex,
                op->data.mesh.vertex_count, op->data.mesh.first_triangle,
                op->data.mesh.triangle_count);
+        break;
+    case QW_PDF_RENDER_OP_SET_FILL_ALPHA:
+    case QW_PDF_RENDER_OP_SET_STROKE_ALPHA:
+        printf(" alpha=%.6g", op->data.alpha.alpha);
+        break;
+    case QW_PDF_RENDER_OP_SET_BLEND_MODE:
+        printf(" mode=%d", op->data.blend.mode);
         break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =

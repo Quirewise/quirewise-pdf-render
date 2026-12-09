@@ -282,6 +282,28 @@ static void qw_pdf_emit_mesh(QwPdfInterpreter *interpreter, const char *name) {
     qw_pdf_view_mesh_free(&mesh);
 }
 
+
+static int qw_pdf_blend_mode_from_name(const char *name) {
+    if (name == NULL) return QW_PDF_BLEND_NORMAL;
+    if (strcmp(name, "Normal") == 0) return QW_PDF_BLEND_NORMAL;
+    if (strcmp(name, "Multiply") == 0) return QW_PDF_BLEND_MULTIPLY;
+    if (strcmp(name, "Screen") == 0) return QW_PDF_BLEND_SCREEN;
+    if (strcmp(name, "Overlay") == 0) return QW_PDF_BLEND_OVERLAY;
+    if (strcmp(name, "Darken") == 0) return QW_PDF_BLEND_DARKEN;
+    if (strcmp(name, "Lighten") == 0) return QW_PDF_BLEND_LIGHTEN;
+    if (strcmp(name, "ColorDodge") == 0) return QW_PDF_BLEND_COLOR_DODGE;
+    if (strcmp(name, "ColorBurn") == 0) return QW_PDF_BLEND_COLOR_BURN;
+    if (strcmp(name, "HardLight") == 0) return QW_PDF_BLEND_HARD_LIGHT;
+    if (strcmp(name, "SoftLight") == 0) return QW_PDF_BLEND_SOFT_LIGHT;
+    if (strcmp(name, "Difference") == 0) return QW_PDF_BLEND_DIFFERENCE;
+    if (strcmp(name, "Exclusion") == 0) return QW_PDF_BLEND_EXCLUSION;
+    if (strcmp(name, "Hue") == 0) return QW_PDF_BLEND_HUE;
+    if (strcmp(name, "Saturation") == 0) return QW_PDF_BLEND_SATURATION;
+    if (strcmp(name, "Color") == 0) return QW_PDF_BLEND_COLOR;
+    if (strcmp(name, "Luminosity") == 0) return QW_PDF_BLEND_LUMINOSITY;
+    return QW_PDF_BLEND_UNKNOWN;
+}
+
 static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
                                 const char *name, const double *color,
                                 size_t color_components);
@@ -1235,6 +1257,32 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                    strcmp(token.text, "sc") == 0 ||
                    strcmp(token.text, "SC") == 0) {
             interpreter->current_pattern = -1;
+        } else if (strcmp(token.text, "gs") == 0) {
+            if (interpreter->has_pending_name && interpreter->doc != NULL &&
+                interpreter->scope_depth > 0u) {
+                QwPdfViewExtGState state;
+                if (qw_pdf_view_extgstate_in_scope(
+                        interpreter->doc,
+                        interpreter->scopes[interpreter->scope_depth - 1u],
+                        interpreter->pending_name, &state) == QW_STATUS_OK) {
+                    QwPdfRenderOp *op = qw_pdf_emit(
+                        interpreter, QW_PDF_RENDER_OP_SET_FILL_ALPHA);
+                    if (op != NULL) {
+                        op->data.alpha.alpha = state.fill_alpha;
+                    }
+                    op = qw_pdf_emit(interpreter,
+                                     QW_PDF_RENDER_OP_SET_STROKE_ALPHA);
+                    if (op != NULL) {
+                        op->data.alpha.alpha = state.stroke_alpha;
+                    }
+                    op = qw_pdf_emit(interpreter,
+                                     QW_PDF_RENDER_OP_SET_BLEND_MODE);
+                    if (op != NULL) {
+                        op->data.blend.mode =
+                            qw_pdf_blend_mode_from_name(state.blend_mode);
+                    }
+                }
+            }
         } else if (strcmp(token.text, "sh") == 0) {
             if (interpreter->has_pending_name && interpreter->doc != NULL &&
                 interpreter->scope_depth > 0u) {
