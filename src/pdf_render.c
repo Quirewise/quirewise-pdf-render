@@ -102,7 +102,80 @@ typedef struct QwPdfInterpreter {
     size_t pattern_capacity;
     int current_pattern;
     size_t pattern_depth;
+    QwPdfRenderStop *stops;
+    size_t stop_count;
+    size_t stop_capacity;
+    QwPdfRenderRamp *ramps;
+    size_t ramp_count;
+    size_t ramp_capacity;
 } QwPdfInterpreter;
+
+
+static int qw_pdf_emit_ramp(QwPdfInterpreter *interpreter,
+                            const QwPdfViewShading *shading,
+                            uint32_t *out_index) {
+    QwPdfRenderRamp *ramp;
+    size_t needed = shading->stop_count >= 2 ? (size_t)shading->stop_count : 2u;
+    size_t i;
+
+    if (interpreter->ramp_count == interpreter->ramp_capacity) {
+        size_t next = interpreter->ramp_capacity == 0u
+                          ? 4u
+                          : interpreter->ramp_capacity * 2u;
+        QwPdfRenderRamp *grown = (QwPdfRenderRamp *)realloc(
+            interpreter->ramps, next * sizeof(QwPdfRenderRamp));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->ramps = grown;
+        interpreter->ramp_capacity = next;
+    }
+    if (interpreter->stop_count + needed > interpreter->stop_capacity) {
+        size_t next = interpreter->stop_capacity == 0u
+                          ? 8u
+                          : interpreter->stop_capacity;
+        QwPdfRenderStop *grown;
+        while (next < interpreter->stop_count + needed) {
+            next *= 2u;
+        }
+        grown = (QwPdfRenderStop *)realloc(interpreter->stops,
+                                           next * sizeof(QwPdfRenderStop));
+        if (grown == NULL) {
+            interpreter->stop = 1;
+            return 0;
+        }
+        interpreter->stops = grown;
+        interpreter->stop_capacity = next;
+    }
+    ramp = &interpreter->ramps[interpreter->ramp_count];
+    ramp->first_stop = (uint32_t)interpreter->stop_count;
+    ramp->stop_count = (uint32_t)needed;
+    if (shading->stop_count >= 2) {
+        for (i = 0u; i < needed; ++i) {
+            QwPdfRenderStop *stop = &interpreter->stops[interpreter->stop_count + i];
+            stop->t = shading->stop_t[i];
+            stop->r = shading->stop_rgb[i][0];
+            stop->g = shading->stop_rgb[i][1];
+            stop->b = shading->stop_rgb[i][2];
+        }
+    } else {
+        QwPdfRenderStop *first = &interpreter->stops[interpreter->stop_count];
+        QwPdfRenderStop *second = first + 1;
+        first->t = 0.0;
+        first->r = shading->c0[0];
+        first->g = shading->c0[1];
+        first->b = shading->c0[2];
+        second->t = 1.0;
+        second->r = shading->c1[0];
+        second->g = shading->c1[1];
+        second->b = shading->c1[2];
+    }
+    *out_index = (uint32_t)interpreter->ramp_count;
+    ++interpreter->ramp_count;
+    interpreter->stop_count += needed;
+    return 1;
+}
 
 static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
                                 const char *name);
@@ -1069,6 +1142,10 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                             op->data.shading.exponent = shading.exponent;
                             op->data.shading.extend0 = shading.extend[0];
                             op->data.shading.extend1 = shading.extend[1];
+                            op->data.shading.ramp_index = 0u;
+                            (void)qw_pdf_emit_ramp(
+                                interpreter, &shading,
+                                &op->data.shading.ramp_index);
                         }
                     } else if (shading.type == 3) {
                         QwPdfRenderOp *op = qw_pdf_emit(
@@ -1089,6 +1166,10 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                             op->data.shading_radial.exponent = shading.exponent;
                             op->data.shading_radial.extend0 = shading.extend[0];
                             op->data.shading_radial.extend1 = shading.extend[1];
+                            op->data.shading_radial.ramp_index = 0u;
+                            (void)qw_pdf_emit_ramp(
+                                interpreter, &shading,
+                                &op->data.shading_radial.ramp_index);
                         }
                     }
                 }
@@ -1523,6 +1604,10 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->image_count = interpreter.image_count;
     out_list->patterns = interpreter.patterns;
     out_list->pattern_count = interpreter.pattern_count;
+    out_list->stops = interpreter.stops;
+    out_list->stop_count = interpreter.stop_count;
+    out_list->ramps = interpreter.ramps;
+    out_list->ramp_count = interpreter.ramp_count;
     qw_pdf_view_page_images_free(&page_images);
     qw_pdf_view_page_forms_free(&forms);
     qw_pdf_view_scope_free(page_scope);
@@ -1545,6 +1630,8 @@ void qw_pdf_display_list_free(QwPdfDisplayList *list) {
     }
     free(list->images);
     free(list->patterns);
+    free(list->stops);
+    free(list->ramps);
     free(list->texts);
     free(list->strings);
     free(list->ops);

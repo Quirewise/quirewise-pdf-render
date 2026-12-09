@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 - 2026-12-09
+
+- Multi-stop shading ramps: display lists gain stops/ramps tables and shading
+  ops carry ramp_index. Stitched (type 3) functions therefore render as
+  piecewise gradients; a 2-stop ramp still uses the op's exponent. ABI 11,
+  display-list format 10 (goldens regenerated, 12 fixtures).
+
+
 ## 0.13.0 - 2026-12-09
 
 - Tiling patterns: `/P scn` records a QwPdfRenderPattern (bbox, steps,

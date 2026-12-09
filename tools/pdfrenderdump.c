@@ -139,16 +139,18 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
     }
     case QW_PDF_RENDER_OP_SHADING_AXIAL:
         printf(" coords=%.6g,%.6g,%.6g,%.6g colors=%.6g,%.6g,%.6g->%.6g,%.6g,%.6g "
-               "exponent=%.6g extend=%d,%d",
+               "exponent=%.6g extend=%d,%d ramp=%u",
                op->data.shading.x0, op->data.shading.y0, op->data.shading.x1,
                op->data.shading.y1, op->data.shading.r0, op->data.shading.g0,
                op->data.shading.b0, op->data.shading.r1, op->data.shading.g1,
                op->data.shading.b1, op->data.shading.exponent,
-               op->data.shading.extend0, op->data.shading.extend1);
+               op->data.shading.extend0, op->data.shading.extend1,
+               op->data.shading.ramp_index);
         break;
     case QW_PDF_RENDER_OP_SHADING_RADIAL:
         printf(" circles=%.6g,%.6g,%.6g,%.6g,%.6g,%.6g "
-               "colors=%.6g,%.6g,%.6g->%.6g,%.6g,%.6g exponent=%.6g extend=%d,%d",
+               "colors=%.6g,%.6g,%.6g->%.6g,%.6g,%.6g exponent=%.6g extend=%d,%d "
+               "ramp=%u",
                op->data.shading_radial.x0, op->data.shading_radial.y0,
                op->data.shading_radial.radius0, op->data.shading_radial.x1,
                op->data.shading_radial.y1,
@@ -158,7 +160,8 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
                op->data.shading_radial.g1, op->data.shading_radial.b1,
                op->data.shading_radial.exponent,
                op->data.shading_radial.extend0,
-               op->data.shading_radial.extend1);
+               op->data.shading_radial.extend1,
+               op->data.shading_radial.ramp_index);
         break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =
@@ -219,6 +222,16 @@ int main(int argc, char **argv) {
            page, list.op_count);
     for (i = 0u; i < list.op_count; ++i) {
         print_op(&list, &list.ops[i]);
+    }
+    for (i = 0u; i < list.ramp_count; ++i) {
+        const QwPdfRenderRamp *ramp = &list.ramps[i];
+        size_t stop;
+        printf("ramp %zu stops=%u", i, ramp->stop_count);
+        for (stop = 0u; stop < ramp->stop_count; ++stop) {
+            const QwPdfRenderStop *s = &list.stops[ramp->first_stop + stop];
+            printf(" %.6g:%.6g,%.6g,%.6g", s->t, s->r, s->g, s->b);
+        }
+        putchar('\n');
     }
     for (i = 0u; i < list.pattern_count; ++i) {
         const QwPdfRenderPattern *pattern = &list.patterns[i];

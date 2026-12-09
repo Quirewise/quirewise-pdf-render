@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 10u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 11u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 9u
+#define QW_PDF_DISPLAY_LIST_VERSION 10u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -95,6 +95,21 @@ typedef struct QwPdfRenderPattern {
     uint32_t first_op;      /* index into QwPdfDisplayList.ops */
     uint32_t op_count;
 } QwPdfRenderPattern;
+
+/* Ramp stops for shading ops. `t` is the parameter in [0,1]; duplicate t values
+ * encode a hard colour transition. A 2-stop ramp with exponent != 1 keeps the
+ * exponential interpolation of a type 2 function. */
+typedef struct QwPdfRenderStop {
+    double t;
+    double r;
+    double g;
+    double b;
+} QwPdfRenderStop;
+
+typedef struct QwPdfRenderRamp {
+    uint32_t first_stop;    /* index into QwPdfDisplayList.stops */
+    uint32_t stop_count;
+} QwPdfRenderRamp;
 
 /* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
 #define QW_PDF_FILL_RULE_NONZERO 0
@@ -164,9 +179,10 @@ typedef struct QwPdfRenderOp {
             double r1;          /* end colour, 0..1 */
             double g1;
             double b1;
-            double exponent;    /* function /N */
+            double exponent;    /* function /N (2-stop ramps only) */
             int extend0;
             int extend1;
+            uint32_t ramp_index; /* QwPdfDisplayList.ramps entry */
         } shading;
         struct {
             double x0;          /* radial circles in shading space */
@@ -181,9 +197,10 @@ typedef struct QwPdfRenderOp {
             double r1;          /* end colour, 0..1 */
             double g1;
             double b1;
-            double exponent;    /* function /N */
+            double exponent;    /* function /N (2-stop ramps only) */
             int extend0;
             int extend1;
+            uint32_t ramp_index; /* QwPdfDisplayList.ramps entry */
         } shading_radial;
     } data;
 } QwPdfRenderOp;
@@ -203,6 +220,10 @@ typedef struct QwPdfDisplayList {
     size_t image_count;
     QwPdfRenderPattern *patterns;  /* malloc-owned */
     size_t pattern_count;
+    QwPdfRenderStop *stops;        /* malloc-owned ramp stops */
+    size_t stop_count;
+    QwPdfRenderRamp *ramps;        /* malloc-owned */
+    size_t ramp_count;
 } QwPdfDisplayList;
 
 /*
