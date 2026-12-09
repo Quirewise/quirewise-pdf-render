@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 1u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 2u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 1u
+#define QW_PDF_DISPLAY_LIST_VERSION 2u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -57,8 +57,27 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_SET_TRANSFORM = 12,
     QW_PDF_RENDER_OP_SET_FILL_COLOR = 13,
     QW_PDF_RENDER_OP_SET_STROKE_COLOR = 14,
-    QW_PDF_RENDER_OP_SET_LINE_WIDTH = 15
+    QW_PDF_RENDER_OP_SET_LINE_WIDTH = 15,
+    QW_PDF_RENDER_OP_TEXT = 20,
+    QW_PDF_RENDER_OP_IMAGE = 21
 } QwPdfRenderOpKind;
+
+/* One text string in the display list's string blob. */
+typedef struct QwPdfRenderTextEntry {
+    uint32_t offset;        /* byte offset into QwPdfDisplayList.strings */
+    uint32_t length;        /* UTF-8 byte length, no terminator required */
+    uint32_t font_offset;   /* offset of the font name (0 when absent) */
+    uint32_t font_length;   /* 0 when absent */
+} QwPdfRenderTextEntry;
+
+/* One image payload referenced by an IMAGE op. */
+typedef struct QwPdfRenderImageEntry {
+    const uint8_t *data;    /* malloc-owned */
+    size_t size;
+    const char *media_type; /* malloc-owned, e.g. "image/png" */
+    uint32_t width;
+    uint32_t height;
+} QwPdfRenderImageEntry;
 
 /* Fill/clip rule used by QW_PDF_RENDER_OP_FILL and QW_PDF_RENDER_OP_CLIP. */
 #define QW_PDF_FILL_RULE_NONZERO 0
@@ -101,6 +120,20 @@ typedef struct QwPdfRenderOp {
         struct {
             QwPdfRenderMatrix matrix; /* SET_TRANSFORM: the resulting CTM */
         } transform;
+        struct {
+            double x;           /* baseline origin in default user space */
+            double y;
+            double size;        /* font size in points */
+            uint32_t color;     /* 0xAARRGGBB, 0 = default black */
+            uint32_t text_index; /* QwPdfDisplayList.texts entry */
+        } text;
+        struct {
+            double x;           /* placement rectangle in user space */
+            double y;
+            double width;
+            double height;
+            uint32_t image_index; /* QwPdfDisplayList.images entry */
+        } image;
     } data;
 } QwPdfRenderOp;
 
@@ -111,6 +144,12 @@ typedef struct QwPdfDisplayList {
     size_t page_index;
     QwPdfRenderOp *ops;         /* malloc-owned, released by free */
     size_t op_count;
+    char *strings;              /* malloc-owned string blob */
+    size_t strings_size;
+    QwPdfRenderTextEntry *texts;   /* malloc-owned */
+    size_t text_count;
+    QwPdfRenderImageEntry *images; /* malloc-owned */
+    size_t image_count;
 } QwPdfDisplayList;
 
 /*

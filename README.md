@@ -7,7 +7,9 @@ v1 覆盖路径与图形状态：
 - `q/Q`、`cm`、`w`、`RG/rg/G/g/K/k`；
 - `m/l/c/v/y/h/re`（`v`/`y` 归一化为三次曲线）；
 - `f/F/f*`、`S/s`、`B/b/B*/b*`、`W/W*`、`n`；
-- 每条路径/几何 op 记录当时的 CTM。
+- 每条路径/几何 op 记录当时的 CTM；
+- v2 追加 TEXT（字符串表 + 字体/大小/颜色/基线原点）与 IMAGE（图像表，
+  载荷来自 view 的 run 快照）op，排在路径 op 之后（v2 已知限制）。
 
 显示列表格式是长期 ABI：op 只追加、编号不复用、每个记录带 `kind`/`size`，
 未知 op 由消费者按 `size` 跳过。v1 的 `size == sizeof(QwPdfRenderOp)`。

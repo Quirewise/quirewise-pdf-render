@@ -59,8 +59,10 @@ static void check_records(const QwPdfDisplayList *list) {
         check(list->ops[i].size == sizeof(QwPdfRenderOp),
               "op record size is stable");
         check(list->ops[i].kind >= QW_PDF_RENDER_OP_MOVE_TO &&
-                  list->ops[i].kind <= QW_PDF_RENDER_OP_SET_LINE_WIDTH,
-              "op kind is known to v1");
+                  (list->ops[i].kind <= QW_PDF_RENDER_OP_SET_LINE_WIDTH ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_TEXT ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_IMAGE),
+              "op kind is known to v2");
     }
 }
 
@@ -138,10 +140,57 @@ static void test_errors(void) {
           "abi version");
 }
 
+
+static void test_text_ops(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+
+    check(open_fixture(&doc, "cff-text.pdf"), "text fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK, "text renders");
+    check(has_kind(&list, QW_PDF_RENDER_OP_TEXT), "text emits TEXT");
+    check(list.text_count > 0u, "text table populated");
+    if (list.text_count > 0u) {
+        const QwPdfRenderTextEntry *entry = &list.texts[0];
+        check(entry->offset + entry->length <= list.strings_size,
+              "text string inside blob");
+        check(entry->length > 0u, "text string is not empty");
+        check(memcmp(list.strings + entry->offset, "AB", 2u) == 0,
+              "text content is AB");
+    }
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
+static void test_image_ops(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+
+    check(open_fixture(&doc, "image-dct-decode.pdf"), "image fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK, "image renders");
+    check(has_kind(&list, QW_PDF_RENDER_OP_IMAGE), "image emits IMAGE");
+    check(list.image_count > 0u, "image table populated");
+    if (list.image_count > 0u) {
+        const QwPdfRenderImageEntry *entry = &list.images[0];
+        check(entry->data != NULL && entry->size > 0u, "image payload");
+        check(entry->media_type != NULL, "image media type");
+        check(entry->width > 0u && entry->height > 0u, "image dimensions");
+    }
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
     test_clip();
+    test_text_ops();
+    test_image_ops();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);
