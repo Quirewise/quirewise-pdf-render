@@ -662,6 +662,30 @@ static void test_alpha(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_blend_mode(void) {
+    QwPdfViewDoc *doc = NULL;
+    QwPdfDisplayList list;
+    size_t i;
+    int saw_multiply = 0;
+
+    check(open_fixture(&doc, "blend-multiply.pdf"), "blend fixture opens");
+    if (doc == NULL) return;
+    memset(&list, 0, sizeof(list));
+    check(qw_pdf_render_page(doc, 0u, &list) == QW_STATUS_OK,
+          "blend page renders");
+    for (i = 0u; i < list.op_count; ++i) {
+        if (list.ops[i].kind == QW_PDF_RENDER_OP_SET_BLEND_MODE &&
+            list.ops[i].data.blend.mode == QW_PDF_BLEND_MULTIPLY) {
+            saw_multiply = 1;
+        }
+    }
+    check(saw_multiply, "multiply blend op");
+    check_records(&list);
+    qw_pdf_display_list_free(&list);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_fill_rect();
     test_bezier();
