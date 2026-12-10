@@ -891,6 +891,20 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         entry->height = source->height;
         entry->bits_per_component = source->bits_per_component;
         entry->color_components = source->color_components;
+        entry->mask = NULL;
+        entry->mask_size = 0u;
+        entry->mask_width = 0u;
+        entry->mask_height = 0u;
+        if (source->mask != NULL && source->mask_size > 0u) {
+            uint8_t *mask_copy = (uint8_t *)malloc(source->mask_size);
+            if (mask_copy != NULL) {
+                memcpy(mask_copy, source->mask, source->mask_size);
+                entry->mask = mask_copy;
+                entry->mask_size = source->mask_size;
+                entry->mask_width = source->mask_width;
+                entry->mask_height = source->mask_height;
+            }
+        }
         op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_IMAGE);
         if (op == NULL) {
             free((void *)entry->data);
@@ -1967,6 +1981,7 @@ void qw_pdf_display_list_free(QwPdfDisplayList *list) {
     for (i = 0u; i < list->image_count; ++i) {
         free((void *)list->images[i].data);
         free((void *)list->images[i].media_type);
+        free((void *)list->images[i].mask);
     }
     free(list->images);
     free(list->patterns);

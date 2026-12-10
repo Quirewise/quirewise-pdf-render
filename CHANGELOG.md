@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 - 2026-12-10
+
+- Image entries carry the image /SMask (mask buffer and dimensions), so
+  rasterisers can composite it. ABI 18, display-list format 16; goldens
+  regenerated.
+
+
 ## 0.25.0 - 2026-12-10
 
 - Soft masks: `gs` with /SMask emits SOFT_MASK_BEGIN (kind 60), the mask
