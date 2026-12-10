@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0 - 2026-12-10
+
+- ExtGState soft masks are resolved in the scope that applies the
+  graphics state, so form/annotation appearances apply their own /SMask
+  groups. Adds a form-softmask golden (23 render fixtures).
+
+
 ## 0.30.0 - 2026-12-10
 
 - Text rendering modes (Tr): text entries carry the mode plus the stroke

@@ -1517,10 +1517,13 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                     if (state.has_soft_mask) {
                         QwPdfViewSoftMask soft_mask;
                         memset(&soft_mask, 0, sizeof(soft_mask));
-                        if (qw_pdf_view_soft_mask(
-                                interpreter->doc, interpreter->page_index,
+                        if (interpreter->scope_depth > 0u &&
+                            qw_pdf_view_soft_mask_in_scope(
+                                interpreter->doc,
+                                interpreter->scopes[interpreter->scope_depth -
+                                                    1u],
                                 interpreter->pending_name, &soft_mask) ==
-                            QW_STATUS_OK) {
+                                QW_STATUS_OK) {
                             op = qw_pdf_emit(
                                 interpreter, QW_PDF_RENDER_OP_SOFT_MASK_BEGIN);
                             if (op != NULL) {
