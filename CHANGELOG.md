@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0 - 2026-12-10
+
+- Text rendering modes (Tr): text entries carry the mode plus the stroke
+  colour and line width captured at show time. ABI 20, display-list
+  format 18; goldens include the new fields.
+
+
 ## 0.29.0 - 2026-12-10
 
 - Form XObjects and annotation appearances are clipped to their /BBox: a

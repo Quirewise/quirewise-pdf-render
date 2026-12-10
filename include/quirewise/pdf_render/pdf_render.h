@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 19u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 20u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 17u
+#define QW_PDF_DISPLAY_LIST_VERSION 18u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -94,6 +94,9 @@ typedef struct QwPdfRenderTextEntry {
     uint32_t font_length;   /* 0 when absent */
     uint32_t raw_offset;    /* original string bytes (code space), 0 = absent */
     uint32_t raw_length;
+    uint8_t mode;           /* text rendering mode (Tr) */
+    uint32_t stroke_color;
+    double stroke_width;
     uint32_t font_index;    /* QwPdfDisplayList.fonts, UINT32_MAX = absent */
     uint32_t glyph_offset;  /* QwPdfDisplayList.glyphs */
     uint32_t glyph_count;

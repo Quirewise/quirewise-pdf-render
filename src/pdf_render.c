@@ -82,6 +82,7 @@ typedef struct QwPdfInterpreter {
     QwPdfRenderMatrix tlm;
     double leading;
     int text_active;
+    int text_render_mode;
     /* display list text tables */
     char *strings;
     size_t strings_size;
@@ -976,6 +977,15 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     entry->font_length = font_length;
     entry->raw_offset = raw_offset;
     entry->raw_length = raw_length;
+    entry->mode = (uint8_t)interpreter->text_render_mode;
+    entry->stroke_color = 0xFF000000u |
+                          ((uint32_t)(interpreter->state.stroke[0] * 255.0) &
+                           0xFFu) << 16 |
+                          ((uint32_t)(interpreter->state.stroke[1] * 255.0) &
+                           0xFFu) << 8 |
+                          ((uint32_t)(interpreter->state.stroke[2] * 255.0) &
+                           0xFFu);
+    entry->stroke_width = interpreter->state.line_width;
     entry->font_index = interpreter->pending_font_index;
     entry->glyph_offset = interpreter->pending_glyph_offset;
     entry->glyph_count = interpreter->pending_glyph_count;
@@ -1818,6 +1828,11 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
             qw_pdf_emit_fill(interpreter, QW_PDF_FILL_RULE_EVEN_ODD);
             qw_pdf_emit_stroke(interpreter);
             qw_pdf_reset_path(interpreter);
+        } else if (strcmp(token.text, "Tr") == 0) {
+            double mode;
+            if (qw_pdf_operand(interpreter, 0u, &mode)) {
+                interpreter->text_render_mode = (int)mode;
+            }
         } else if (strcmp(token.text, "W") == 0 ||
                    strcmp(token.text, "W*") == 0) {
             interpreter->pending_clip = 1;
