@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0 - 2026-12-10
+
+- Type3 text honours the invisible text rendering mode (Tr 3): the
+  CharProc is skipped while the advance still applies. Adds an invisible
+  Type3 fixture/golden (28 render fixtures).
+
+
 ## 0.32.0 - 2026-12-10
 
 - Transparency groups: forms with /Group /S /Transparency emit

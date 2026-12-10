@@ -869,7 +869,10 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
                 QwPdfRenderMatrix saved_ctm;
                 uint16_t advance = 0u;
                 memset(&glyph, 0, sizeof(glyph));
-                if (qw_pdf_view_type3_glyph(interpreter->doc,
+                if (interpreter->text_render_mode == 3) {
+                    glyph.content = NULL;
+                    glyph.size = 0u;
+                } else if (qw_pdf_view_type3_glyph(interpreter->doc,
                                             interpreter->page_index,
                                             interpreter->font_name, code,
                                             &glyph) == QW_STATUS_OK) {
