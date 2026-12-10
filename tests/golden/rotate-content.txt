@@ -1,0 +1,4 @@
+display-list version=19 page=0 ops=3
+op SET_FILL_COLOR ctm=0,-1,1,0,-0,100 color=0,0,0
+op RECT ctm=0,-1,1,0,-0,100 rect=0,40,20,20
+op FILL ctm=0,-1,1,0,-0,100 rule=0 pattern=0

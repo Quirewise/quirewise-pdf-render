@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0 - 2026-12-10
+
+- Page /Rotate 90/180/270 is baked into the initial display-list CTM, so
+  content, annotations and their /Matrix are presented in the rotated
+  orientation. Adds rotate-content and annotated-rotate goldens
+  (33 render fixtures).
+
+
 ## 0.34.0 - 2026-12-10
 
 - Form XObjects and annotation appearances now emit SAVE/RESTORE around

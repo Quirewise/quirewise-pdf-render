@@ -2025,7 +2025,6 @@ static void qw_pdf_emit_pattern(QwPdfInterpreter *interpreter,
 
 static int qw_pdf_interpret(QwPdfInterpreter *interpreter,
                             const uint8_t *data, size_t size) {
-    interpreter->state.ctm = qw_pdf_identity();
     interpreter->state.fill[0] = 0.0;
     interpreter->state.fill[1] = 0.0;
     interpreter->state.fill[2] = 0.0;
@@ -2180,6 +2179,35 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     interpreter.scope_depth = 1u;
     interpreter.doc = doc;
     interpreter.page_index = index;
+    {
+        QwPdfViewPageInfo info;
+        memset(&info, 0, sizeof(info));
+        interpreter.state.ctm = qw_pdf_identity();
+        if (qw_pdf_view_page_info(doc, index, &info) == QW_STATUS_OK) {
+            if (info.rotation == 90) {
+                interpreter.state.ctm.a = 0.0;
+                interpreter.state.ctm.b = -1.0;
+                interpreter.state.ctm.c = 1.0;
+                interpreter.state.ctm.d = 0.0;
+                interpreter.state.ctm.e = -info.crop_box.y0;
+                interpreter.state.ctm.f = info.crop_box.x1;
+            } else if (info.rotation == 180) {
+                interpreter.state.ctm.a = -1.0;
+                interpreter.state.ctm.b = 0.0;
+                interpreter.state.ctm.c = 0.0;
+                interpreter.state.ctm.d = -1.0;
+                interpreter.state.ctm.e = info.crop_box.x1;
+                interpreter.state.ctm.f = info.crop_box.y1;
+            } else if (info.rotation == 270) {
+                interpreter.state.ctm.a = 0.0;
+                interpreter.state.ctm.b = 1.0;
+                interpreter.state.ctm.c = -1.0;
+                interpreter.state.ctm.d = 0.0;
+                interpreter.state.ctm.e = info.crop_box.y1;
+                interpreter.state.ctm.f = -info.crop_box.x0;
+            }
+        }
+    }
     qw_pdf_interpret(&interpreter, content, content_size);
     qw_pdf_emit_annotations(&interpreter, doc, index);
     out_list->ops = interpreter.ops;

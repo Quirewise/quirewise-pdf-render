@@ -1,0 +1,7 @@
+display-list version=19 page=0 ops=6
+op SAVE ctm=1,0,0,1,0,0
+op RECT ctm=1,0,0,1,15,10 rect=0,0,20,20
+op CLIP ctm=1,0,0,1,15,10 rule=0 pattern=0
+op RECT ctm=1,0,0,1,15,10 rect=0,0,20,20
+op FILL ctm=1,0,0,1,15,10 rule=0 pattern=0
+op RESTORE ctm=1,0,0,1,15,10
