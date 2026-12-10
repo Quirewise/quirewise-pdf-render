@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 20u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 21u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 18u
+#define QW_PDF_DISPLAY_LIST_VERSION 19u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -66,6 +66,8 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_SET_FILL_ALPHA = 50,
     QW_PDF_RENDER_OP_SET_STROKE_ALPHA = 51,
     QW_PDF_RENDER_OP_SET_BLEND_MODE = 52,
+    QW_PDF_RENDER_OP_GROUP_BEGIN = 62,
+    QW_PDF_RENDER_OP_GROUP_END = 63,
     QW_PDF_RENDER_OP_SOFT_MASK_BEGIN = 60,
     QW_PDF_RENDER_OP_SOFT_MASK_END = 61
 } QwPdfRenderOpKind;
@@ -291,6 +293,10 @@ typedef struct QwPdfRenderOp {
         struct {
             int luminosity;     /* 1 = /Luminosity, 0 = /Alpha */
         } soft_mask;
+        struct {
+            int isolated;       /* /I: group starts transparent */
+            int knockout;       /* /K */
+        } group;
     } data;
 } QwPdfRenderOp;
 

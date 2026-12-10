@@ -52,6 +52,8 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_FILL: return "FILL";
     case QW_PDF_RENDER_OP_STROKE: return "STROKE";
     case QW_PDF_RENDER_OP_CLIP: return "CLIP";
+    case QW_PDF_RENDER_OP_GROUP_BEGIN: return "GROUP_BEGIN";
+    case QW_PDF_RENDER_OP_GROUP_END: return "GROUP_END";
     case QW_PDF_RENDER_OP_END_PATH: return "END_PATH";
     case QW_PDF_RENDER_OP_SAVE: return "SAVE";
     case QW_PDF_RENDER_OP_RESTORE: return "RESTORE";
@@ -181,6 +183,12 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         break;
     case QW_PDF_RENDER_OP_SET_BLEND_MODE:
         printf(" mode=%d", op->data.blend.mode);
+        break;
+    case QW_PDF_RENDER_OP_GROUP_BEGIN:
+        printf(" isolated=%d knockout=%d", op->data.group.isolated,
+               op->data.group.knockout);
+        break;
+    case QW_PDF_RENDER_OP_GROUP_END:
         break;
     case QW_PDF_RENDER_OP_SOFT_MASK_BEGIN:
         printf(" luminosity=%d", op->data.soft_mask.luminosity);

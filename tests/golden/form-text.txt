@@ -1,4 +1,4 @@
-display-list version=18 page=0 ops=4
+display-list version=19 page=0 ops=4
 op RECT ctm=1,0,0,1,0,0 rect=0,0,100,100
 op CLIP ctm=1,0,0,1,0,0 rule=0 pattern=0
 op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,5,5 x=5 y=5 size=12 color=ff000000 tr=0 stroke=ff000000/1 font=4294967295 glyphs=0 text="AB" font="F1"

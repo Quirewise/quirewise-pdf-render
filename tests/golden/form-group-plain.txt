@@ -1,0 +1,17 @@
+display-list version=19 page=0 ops=16
+op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=0,0,1
+op RECT ctm=1,0,0,1,0,0 rect=0,0,100,60
+op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+op RECT ctm=1,0,0,1,0,0 rect=0,0,100,60
+op CLIP ctm=1,0,0,1,0,0 rule=0 pattern=0
+op GROUP_BEGIN ctm=1,0,0,1,0,0 isolated=0 knockout=0
+op SET_FILL_ALPHA ctm=1,0,0,1,0,0 alpha=0.5
+op SET_STROKE_ALPHA ctm=1,0,0,1,0,0 alpha=1
+op SET_BLEND_MODE ctm=1,0,0,1,0,0 mode=0
+op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=1,0,0
+op RECT ctm=1,0,0,1,0,0 rect=20,10,60,40
+op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=0,0,1
+op RECT ctm=1,0,0,1,0,0 rect=20,10,60,40
+op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+op GROUP_END ctm=1,0,0,1,0,0

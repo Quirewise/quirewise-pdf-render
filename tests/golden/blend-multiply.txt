@@ -1,4 +1,4 @@
-display-list version=18 page=0 ops=9
+display-list version=19 page=0 ops=9
 op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=1,0,0
 op RECT ctm=1,0,0,1,0,0 rect=0,0,16,8
 op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0

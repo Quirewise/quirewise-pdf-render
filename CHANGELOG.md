@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0 - 2026-12-10
+
+- Transparency groups: forms with /Group /S /Transparency emit
+  GROUP_BEGIN (isolated/knockout flags) and GROUP_END around their
+  content. ABI 21, display-list format 19; goldens cover isolated and
+  plain groups (26 render fixtures).
+
+
 ## 0.31.0 - 2026-12-10
 
 - ExtGState soft masks are resolved in the scope that applies the

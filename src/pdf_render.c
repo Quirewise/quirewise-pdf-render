@@ -1224,8 +1224,19 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
                 pushed = 1;
             }
             qw_pdf_emit_bbox_clip(interpreter, &form->bbox);
+            if (form->has_group) {
+                QwPdfRenderOp *group = qw_pdf_emit(
+                    interpreter, QW_PDF_RENDER_OP_GROUP_BEGIN);
+                if (group != NULL) {
+                    group->data.group.isolated = form->group_isolated;
+                    group->data.group.knockout = form->group_knockout;
+                }
+            }
             qw_pdf_interpret_stream(interpreter, form->content,
                                     form->content_size);
+            if (form->has_group) {
+                (void)qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_GROUP_END);
+            }
             if (pushed) {
                 --interpreter->scope_depth;
                 qw_pdf_view_scope_free(child);

@@ -1,4 +1,4 @@
-display-list version=18 page=0 ops=13
+display-list version=19 page=0 ops=13
 op RECT ctm=1,0,0,1,0,0 rect=0,0,100,60
 op CLIP ctm=1,0,0,1,0,0 rule=0 pattern=0
 op SET_FILL_ALPHA ctm=1,0,0,1,0,0 alpha=1
