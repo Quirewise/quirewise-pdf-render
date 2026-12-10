@@ -64,7 +64,10 @@ static void check_records(const QwPdfDisplayList *list) {
                    list->ops[i].kind == QW_PDF_RENDER_OP_IMAGE ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_AXIAL ||
                    list->ops[i].kind == QW_PDF_RENDER_OP_SHADING_RADIAL ||
-                   list->ops[i].kind == QW_PDF_RENDER_OP_MESH_GOURAUD),
+                   list->ops[i].kind == QW_PDF_RENDER_OP_MESH_GOURAUD ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SET_FILL_ALPHA ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SET_STROKE_ALPHA ||
+                   list->ops[i].kind == QW_PDF_RENDER_OP_SET_BLEND_MODE),
               "op kind is known to the current ABI");
     }
 }
@@ -706,6 +709,8 @@ int main(void) {
     test_mesh_lattice();
     test_mesh_coons();
     test_mesh_tensor();
+    test_alpha();
+    test_blend_mode();
     test_errors();
     if (failures != 0) {
         fprintf(stderr, "pdf_render_test: %d failure(s)\n", failures);

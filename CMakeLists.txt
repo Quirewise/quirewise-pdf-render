@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRender VERSION 0.23.0 LANGUAGES C)
+project(QuirewisePdfRender VERSION 0.24.0 LANGUAGES C)
 
 # Quirewise PDF render: content stream -> versioned display list (v1 subset).
 # Depends on the view package for document handles and decoded page content.

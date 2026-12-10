@@ -755,6 +755,8 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     uint32_t text_length = 0u;
     uint32_t font_offset = 0u;
     uint32_t font_length = 0u;
+    uint32_t raw_offset = 0u;
+    uint32_t raw_length = 0u;
     QwPdfRenderTextEntry *entry;
     QwPdfRenderOp *op;
     uint32_t color;
@@ -786,6 +788,8 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
                              strlen(interpreter->font_name), &font_offset,
                              &font_length);
     }
+    qw_pdf_append_string(interpreter, (const char *)bytes, length,
+                         &raw_offset, &raw_length);
     if (!qw_pdf_ensure_text_capacity(interpreter)) {
         return;
     }
@@ -794,6 +798,8 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     entry->length = text_length;
     entry->font_offset = font_offset;
     entry->font_length = font_length;
+    entry->raw_offset = raw_offset;
+    entry->raw_length = raw_length;
     op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_TEXT);
     if (op == NULL) {
         return;

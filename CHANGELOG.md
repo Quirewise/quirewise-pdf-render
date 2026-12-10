@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 - 2026-12-10
+
+- Text entries keep the original shown bytes (raw_offset/raw_length) so
+  consumers can decode Type0 two-byte codes. ABI 16, display-list format
+  14; goldens regenerated.
+
+
 ## 0.23.0 - 2026-12-09
 
 - Transparency state: `gs` emits SET_FILL_ALPHA, SET_STROKE_ALPHA and
