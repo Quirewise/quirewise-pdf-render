@@ -1,7 +1,9 @@
-display-list version=19 page=0 ops=6
+display-list version=19 page=0 ops=8
 op RECT ctm=1,0,0,1,0,0 rect=0,0,200,200
 op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+op SAVE ctm=1,0,0,1,0,0
 op RECT ctm=5,0,0,5,50,50 rect=0,0,10,10
 op CLIP ctm=5,0,0,5,50,50 rule=0 pattern=0
 op RECT ctm=5,0,0,5,50,50 rect=0,0,10,10
 op FILL ctm=5,0,0,5,50,50 rule=0 pattern=0
+op RESTORE ctm=5,0,0,5,50,50

@@ -1200,6 +1200,7 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
             strcmp(form->name, name) != 0) {
             continue;
         }
+        (void)qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_SAVE);
         interpreter->stack[interpreter->depth++] = interpreter->state;
         if (form->has_matrix) {
             matrix.a = form->matrix.a;
@@ -2078,6 +2079,7 @@ static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
         placement.a = sx;
         placement.d = sy;
 
+        (void)qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_SAVE);
         interpreter->stack[interpreter->depth++] = interpreter->state;
         interpreter->state.ctm = qw_pdf_multiply(placement,
                                                  interpreter->state.ctm);
@@ -2115,6 +2117,7 @@ static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
             }
         }
         --interpreter->form_depth;
+        (void)qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_RESTORE);
         interpreter->state = interpreter->stack[--interpreter->depth];
     }
     qw_pdf_view_page_annotations_free(&annotations);

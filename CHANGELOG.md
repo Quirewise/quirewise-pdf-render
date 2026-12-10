@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.0 - 2026-12-10
+
+- Form XObjects and annotation appearances now emit SAVE/RESTORE around
+  their content, so clips, alpha and blend modes no longer leak into the
+  caller. This fixes later annotations being clipped by earlier ones.
+  All form/annotation goldens include the new pairs.
+
+
 ## 0.33.0 - 2026-12-10
 
 - Type3 text honours the invisible text rendering mode (Tr 3): the

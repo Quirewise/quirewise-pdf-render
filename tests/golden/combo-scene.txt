@@ -1,7 +1,8 @@
-display-list version=19 page=0 ops=24
+display-list version=19 page=0 ops=25
 op SET_FILL_COLOR ctm=1,0,0,1,0,0 color=0,0,1
 op RECT ctm=1,0,0,1,0,0 rect=0,0,200,120
 op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
+op SAVE ctm=1,0,0,1,0,0
 op RECT ctm=1,0,0,1,0,0 rect=0,0,200,120
 op CLIP ctm=1,0,0,1,0,0 rule=0 pattern=0
 op GROUP_BEGIN ctm=1,0,0,1,0,0 isolated=1 knockout=0
