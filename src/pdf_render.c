@@ -1147,6 +1147,29 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
 static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                                     const uint8_t *data, size_t size);
 
+
+static void qw_pdf_emit_bbox_clip(QwPdfInterpreter *interpreter,
+                                  const QwPdfViewBox *box) {
+    QwPdfRenderOp *rect;
+    if (box == NULL || box->x1 <= box->x0 || box->y1 <= box->y0) {
+        return;
+    }
+    rect = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_RECT);
+    if (rect == NULL) {
+        return;
+    }
+    rect->data.rect.x = box->x0;
+    rect->data.rect.y = box->y0;
+    rect->data.rect.width = box->x1 - box->x0;
+    rect->data.rect.height = box->y1 - box->y0;
+    interpreter->path_open = 1;
+    interpreter->pending_clip = 1;
+    interpreter->pending_clip_rule = QW_PDF_FILL_RULE_NONZERO;
+    qw_pdf_paint_begin(interpreter);
+    interpreter->path_open = 0;
+    interpreter->pending_clip = 0;
+}
+
 static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
                              const char *name) {
     size_t i;
@@ -1190,6 +1213,7 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
                 interpreter->scopes[interpreter->scope_depth++] = child;
                 pushed = 1;
             }
+            qw_pdf_emit_bbox_clip(interpreter, &form->bbox);
             qw_pdf_interpret_stream(interpreter, form->content,
                                     form->content_size);
             if (pushed) {
@@ -2050,6 +2074,7 @@ static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
                 interpreter->scopes[interpreter->scope_depth++] = child;
                 pushed = 1;
             }
+            qw_pdf_emit_bbox_clip(interpreter, &annotation->appearance_bbox);
             qw_pdf_interpret_stream(interpreter, annotation->appearance,
                                     annotation->appearance_size);
             if (pushed) {

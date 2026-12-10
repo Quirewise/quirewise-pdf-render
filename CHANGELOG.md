@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0 - 2026-12-10
+
+- Form XObjects and annotation appearances are clipped to their /BBox: a
+  RECT + CLIP pair is emitted before the stream is interpreted, so
+  appearance artwork can no longer paint outside its box. Existing
+  goldens for form fixtures now include the clip pair.
+
+
 ## 0.28.0 - 2026-12-10
 
 - Display lists now carry the resolved font programs (fonts table) and
