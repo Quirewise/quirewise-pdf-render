@@ -1287,6 +1287,59 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                         op->data.blend.mode =
                             qw_pdf_blend_mode_from_name(state.blend_mode);
                     }
+                    if (state.has_soft_mask) {
+                        QwPdfViewSoftMask soft_mask;
+                        memset(&soft_mask, 0, sizeof(soft_mask));
+                        if (qw_pdf_view_soft_mask(
+                                interpreter->doc, interpreter->page_index,
+                                interpreter->pending_name, &soft_mask) ==
+                            QW_STATUS_OK) {
+                            op = qw_pdf_emit(
+                                interpreter, QW_PDF_RENDER_OP_SOFT_MASK_BEGIN);
+                            if (op != NULL) {
+                                op->data.soft_mask.luminosity =
+                                    soft_mask.luminosity;
+                            }
+                            interpreter->stack[interpreter->depth++] =
+                                interpreter->state;
+                            if (soft_mask.has_matrix) {
+                                QwPdfRenderMatrix matrix;
+                                matrix.a = soft_mask.matrix[0];
+                                matrix.b = soft_mask.matrix[1];
+                                matrix.c = soft_mask.matrix[2];
+                                matrix.d = soft_mask.matrix[3];
+                                matrix.e = soft_mask.matrix[4];
+                                matrix.f = soft_mask.matrix[5];
+                                interpreter->state.ctm = qw_pdf_multiply(
+                                    matrix, interpreter->state.ctm);
+                            }
+                            {
+                                int pushed = 0;
+                                if (soft_mask.scope != NULL &&
+                                    interpreter->scope_depth < 16u) {
+                                    interpreter->scopes
+                                        [interpreter->scope_depth++] =
+                                        soft_mask.scope;
+                                    pushed = 1;
+                                }
+                                qw_pdf_interpret_stream(
+                                    interpreter, soft_mask.content,
+                                    soft_mask.size);
+                                if (soft_mask.scope != NULL) {
+                                    if (pushed) {
+                                        --interpreter->scope_depth;
+                                    }
+                                    qw_pdf_view_scope_free(soft_mask.scope);
+                                }
+                            }
+                            if (interpreter->depth > 0) {
+                                interpreter->state =
+                                    interpreter->stack[--interpreter->depth];
+                            }
+                            qw_pdf_emit(interpreter,
+                                        QW_PDF_RENDER_OP_SOFT_MASK_END);
+                        }
+                    }
                 }
             }
         } else if (strcmp(token.text, "sh") == 0) {

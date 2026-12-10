@@ -67,6 +67,8 @@ static const char *kind_name(uint32_t kind) {
     case QW_PDF_RENDER_OP_SET_FILL_ALPHA: return "SET_FILL_ALPHA";
     case QW_PDF_RENDER_OP_SET_STROKE_ALPHA: return "SET_STROKE_ALPHA";
     case QW_PDF_RENDER_OP_SET_BLEND_MODE: return "SET_BLEND_MODE";
+    case QW_PDF_RENDER_OP_SOFT_MASK_BEGIN: return "SOFT_MASK_BEGIN";
+    case QW_PDF_RENDER_OP_SOFT_MASK_END: return "SOFT_MASK_END";
     default: return "UNKNOWN";
     }
 }
@@ -178,6 +180,9 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         break;
     case QW_PDF_RENDER_OP_SET_BLEND_MODE:
         printf(" mode=%d", op->data.blend.mode);
+        break;
+    case QW_PDF_RENDER_OP_SOFT_MASK_BEGIN:
+        printf(" luminosity=%d", op->data.soft_mask.luminosity);
         break;
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =

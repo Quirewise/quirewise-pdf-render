@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 - 2026-12-10
+
+- Soft masks: `gs` with /SMask emits SOFT_MASK_BEGIN (kind 60), the mask
+  form content, and SOFT_MASK_END (kind 61). ABI 17, display-list format
+  15; goldens regenerated.
+
+
 ## 0.24.0 - 2026-12-10
 
 - Text entries keep the original shown bytes (raw_offset/raw_length) so
