@@ -1,2 +1,2 @@
-display-list version=16 page=0 ops=1
-op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,4,8 x=4 y=8 size=40 color=ff000000 text="AB" font="F1"
+display-list version=17 page=0 ops=1
+op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,4,8 x=4 y=8 size=40 color=ff000000 font=0 glyphs=2 text="AB" font="F1"

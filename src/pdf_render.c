@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #define QW_PDF_MAX_OPS ((size_t)1000000u)
@@ -93,6 +94,13 @@ typedef struct QwPdfInterpreter {
     QwPdfRenderImageEntry *images;
     size_t image_count;
     size_t image_capacity;
+    QwPdfRenderFontEntry *fonts;
+    size_t font_count;
+    QwPdfRenderGlyph *glyphs;
+    size_t glyph_count;
+    uint32_t pending_font_index;
+    uint32_t pending_glyph_offset;
+    uint32_t pending_glyph_count;
     const QwPdfViewPageForms *forms;
     size_t form_depth;
     QwPdfViewScope *scopes[16];
@@ -749,6 +757,78 @@ static int qw_pdf_append_string(QwPdfInterpreter *interpreter,
 static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                                     const uint8_t *data, size_t size);
 
+
+static uint32_t qw_pdf_render_font_index(QwPdfInterpreter *interpreter,
+                                         const QwPdfViewScope *scope,
+                                         const char *font_name,
+                                         const QwPdfViewFontProgram *program) {
+    size_t i;
+    QwPdfRenderFontEntry *grown;
+    if (interpreter->doc == NULL || scope == NULL || font_name == NULL) {
+        return UINT32_MAX;
+    }
+    for (i = 0u; i < interpreter->font_count; ++i) {
+        if (interpreter->fonts[i].data != NULL &&
+            strcmp(interpreter->fonts[i].name, font_name) == 0 &&
+            interpreter->fonts[i].scope == (const void *)scope) {
+            return (uint32_t)i;
+        }
+    }
+    grown = (QwPdfRenderFontEntry *)realloc(
+        interpreter->fonts,
+        (interpreter->font_count + 1u) * sizeof(QwPdfRenderFontEntry));
+    if (grown == NULL) {
+        return UINT32_MAX;
+    }
+    interpreter->fonts = grown;
+    memset(&interpreter->fonts[interpreter->font_count], 0,
+           sizeof(QwPdfRenderFontEntry));
+    {
+        QwPdfRenderFontEntry *entry = &interpreter->fonts[interpreter->font_count];
+        entry->data = (uint8_t *)malloc(program->size == 0u ? 1u
+                                                            : program->size);
+        if (entry->data == NULL) {
+            return UINT32_MAX;
+        }
+        if (program->size != 0u) {
+            memcpy(entry->data, program->data, program->size);
+        }
+        entry->size = program->size;
+        entry->is_cff = program->is_cff;
+        entry->units_per_em = program->units_per_em;
+        snprintf(entry->name, sizeof(entry->name), "%.63s", font_name);
+        entry->scope = (const void *)scope;
+    }
+    ++interpreter->font_count;
+    return (uint32_t)(interpreter->font_count - 1u);
+}
+
+static int qw_pdf_render_append_glyphs(QwPdfInterpreter *interpreter,
+                                       const QwPdfViewGlyph *glyphs,
+                                       size_t count, uint32_t *out_offset) {
+    QwPdfRenderGlyph *grown;
+    size_t i;
+    if (count == 0u) {
+        *out_offset = (uint32_t)interpreter->glyph_count;
+        return 1;
+    }
+    grown = (QwPdfRenderGlyph *)realloc(
+        interpreter->glyphs,
+        (interpreter->glyph_count + count) * sizeof(QwPdfRenderGlyph));
+    if (grown == NULL) {
+        return 0;
+    }
+    interpreter->glyphs = grown;
+    *out_offset = (uint32_t)interpreter->glyph_count;
+    for (i = 0u; i < count; ++i) {
+        interpreter->glyphs[interpreter->glyph_count + i].gid = glyphs[i].gid;
+        interpreter->glyphs[interpreter->glyph_count + i].advance =
+            glyphs[i].advance;
+    }
+    interpreter->glyph_count += count;
+    return 1;
+}
+
 static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes,
                              size_t length) {
     char utf8[1024];
@@ -857,6 +937,35 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     }
     qw_pdf_append_string(interpreter, (const char *)bytes, length,
                          &raw_offset, &raw_length);
+    {
+        uint32_t run_font_index = UINT32_MAX;
+        uint32_t run_glyph_offset = 0u;
+        uint32_t run_glyph_count = 0u;
+        if (interpreter->doc != NULL && interpreter->scope_depth > 0u) {
+            QwPdfViewFontProgram program;
+            QwPdfViewGlyph *glyphs = NULL;
+            size_t count = 0u;
+            memset(&program, 0, sizeof(program));
+            if (qw_pdf_view_text_run_in_scope(
+                    interpreter->doc,
+                    interpreter->scopes[interpreter->scope_depth - 1u],
+                    interpreter->font_name, bytes, length, &program, &glyphs,
+                    &count) == QW_STATUS_OK) {
+                run_font_index = qw_pdf_render_font_index(
+                    interpreter,
+                    interpreter->scopes[interpreter->scope_depth - 1u],
+                    interpreter->font_name, &program);
+                if (qw_pdf_render_append_glyphs(interpreter, glyphs, count,
+                                                &run_glyph_offset)) {
+                    run_glyph_count = (uint32_t)count;
+                }
+                free(glyphs);
+            }
+        }
+        interpreter->pending_font_index = run_font_index;
+        interpreter->pending_glyph_offset = run_glyph_offset;
+        interpreter->pending_glyph_count = run_glyph_count;
+    }
     if (!qw_pdf_ensure_text_capacity(interpreter)) {
         return;
     }
@@ -867,6 +976,9 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     entry->font_length = font_length;
     entry->raw_offset = raw_offset;
     entry->raw_length = raw_length;
+    entry->font_index = interpreter->pending_font_index;
+    entry->glyph_offset = interpreter->pending_glyph_offset;
+    entry->glyph_count = interpreter->pending_glyph_count;
     op = qw_pdf_emit(interpreter, QW_PDF_RENDER_OP_TEXT);
     if (op == NULL) {
         return;
@@ -2016,6 +2128,10 @@ QwStatus qw_pdf_render_page(QwPdfViewDoc *doc, size_t index,
     out_list->strings_size = interpreter.strings_size;
     out_list->texts = interpreter.texts;
     out_list->text_count = interpreter.text_count;
+    out_list->fonts = interpreter.fonts;
+    out_list->font_count = interpreter.font_count;
+    out_list->glyphs = interpreter.glyphs;
+    out_list->glyph_count = interpreter.glyph_count;
     out_list->images = interpreter.images;
     out_list->image_count = interpreter.image_count;
     out_list->patterns = interpreter.patterns;
@@ -2045,6 +2161,11 @@ void qw_pdf_display_list_free(QwPdfDisplayList *list) {
     if (list == NULL) {
         return;
     }
+    for (i = 0u; i < list->font_count; ++i) {
+        free(list->fonts[i].data);
+    }
+    free(list->fonts);
+    free(list->glyphs);
     for (i = 0u; i < list->image_count; ++i) {
         free((void *)list->images[i].data);
         free((void *)list->images[i].media_type);

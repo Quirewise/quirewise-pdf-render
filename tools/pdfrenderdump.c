@@ -113,12 +113,12 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
         const QwPdfRenderTextEntry *entry =
             &list->texts[op->data.text.text_index];
         printf(" matrix=%.6g,%.6g,%.6g,%.6g,%.6g,%.6g x=%.6g y=%.6g size=%.6g "
-               "color=%08x text=",
+               "color=%08x font=%u glyphs=%u text=",
                op->data.text.matrix.a, op->data.text.matrix.b,
                op->data.text.matrix.c, op->data.text.matrix.d,
                op->data.text.matrix.e, op->data.text.matrix.f,
                op->data.text.x, op->data.text.y, op->data.text.size,
-               op->data.text.color);
+               op->data.text.color, entry->font_index, entry->glyph_count);
         if (entry->offset + entry->length <= list->strings_size) {
             char text[512];
             size_t length = entry->length;

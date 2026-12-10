@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 - 2026-12-10
+
+- Display lists now carry the resolved font programs (fonts table) and
+  per-glyph gids/advances (glyphs table) for every TEXT entry, resolved
+  with the scope active at interpretation time. This makes text inside
+  form/annotation resources self-contained. ABI 19, display-list format
+  17; goldens regenerated.
+
+
 ## 0.27.0 - 2026-12-10
 
 - Type3 text: text showing on a Type3 font interprets each CharProc

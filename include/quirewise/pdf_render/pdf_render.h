@@ -28,10 +28,10 @@ extern "C" {
 #endif
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
-#define QUIREWISE_PDF_RENDER_ABI_VERSION 18u
+#define QUIREWISE_PDF_RENDER_ABI_VERSION 19u
 
 /* Display list version; consumers reject versions they do not know. */
-#define QW_PDF_DISPLAY_LIST_VERSION 16u
+#define QW_PDF_DISPLAY_LIST_VERSION 17u
 
 typedef struct QwPdfRenderMatrix {
     double a;
@@ -70,6 +70,22 @@ typedef enum QwPdfRenderOpKind {
     QW_PDF_RENDER_OP_SOFT_MASK_END = 61
 } QwPdfRenderOpKind;
 
+/* Embedded font program referenced by text entries. */
+typedef struct QwPdfRenderFontEntry {
+    uint8_t *data;          /* malloc-owned */
+    size_t size;
+    int is_cff;
+    uint16_t units_per_em;
+    char name[64];          /* resource name used for de-duplication */
+    const void *scope;      /* owning view scope */
+} QwPdfRenderFontEntry;
+
+/* Resolved glyph: id and advance in 1000/em units. */
+typedef struct QwPdfRenderGlyph {
+    uint32_t gid;
+    uint16_t advance;
+} QwPdfRenderGlyph;
+
 /* One text string in the display list's string blob. */
 typedef struct QwPdfRenderTextEntry {
     uint32_t offset;        /* byte offset into QwPdfDisplayList.strings */
@@ -78,6 +94,9 @@ typedef struct QwPdfRenderTextEntry {
     uint32_t font_length;   /* 0 when absent */
     uint32_t raw_offset;    /* original string bytes (code space), 0 = absent */
     uint32_t raw_length;
+    uint32_t font_index;    /* QwPdfDisplayList.fonts, UINT32_MAX = absent */
+    uint32_t glyph_offset;  /* QwPdfDisplayList.glyphs */
+    uint32_t glyph_count;
 } QwPdfRenderTextEntry;
 
 /* One image payload referenced by an IMAGE op. */
@@ -283,6 +302,10 @@ typedef struct QwPdfDisplayList {
     size_t strings_size;
     QwPdfRenderTextEntry *texts;   /* malloc-owned */
     size_t text_count;
+    QwPdfRenderFontEntry *fonts;   /* malloc-owned font programs */
+    size_t font_count;
+    QwPdfRenderGlyph *glyphs;      /* malloc-owned resolved glyphs */
+    size_t glyph_count;
     QwPdfRenderImageEntry *images; /* malloc-owned */
     size_t image_count;
     QwPdfRenderPattern *patterns;  /* malloc-owned */
