@@ -746,6 +746,9 @@ static int qw_pdf_append_string(QwPdfInterpreter *interpreter,
     return 1;
 }
 
+static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
+                                    const uint8_t *data, size_t size);
+
 static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes,
                              size_t length) {
     char utf8[1024];
@@ -763,6 +766,70 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
 
     if (!interpreter->text_active || length == 0u) {
         return;
+    }
+    {
+        int is_type3 = 0;
+        if (interpreter->doc != NULL && interpreter->font_name[0] != '\0' &&
+            qw_pdf_view_font_is_type3(interpreter->doc, interpreter->page_index,
+                                      interpreter->font_name,
+                                      &is_type3) == QW_STATUS_OK &&
+            is_type3) {
+            double size = interpreter->font_size > 0.0 ? interpreter->font_size
+                                                       : 10.0;
+            double offset = 0.0;
+            size_t code_index;
+            for (code_index = 0u; code_index < length; ++code_index) {
+                uint32_t code = bytes[code_index];
+                QwPdfViewType3Glyph glyph;
+                QwPdfRenderMatrix font_matrix;
+                QwPdfRenderMatrix size_matrix;
+                QwPdfRenderMatrix text_matrix;
+                QwPdfRenderMatrix matrix;
+                QwPdfRenderMatrix saved_ctm;
+                uint16_t advance = 0u;
+                memset(&glyph, 0, sizeof(glyph));
+                if (qw_pdf_view_type3_glyph(interpreter->doc,
+                                            interpreter->page_index,
+                                            interpreter->font_name, code,
+                                            &glyph) == QW_STATUS_OK) {
+                    font_matrix.a = glyph.has_matrix ? glyph.matrix[0] : 0.001;
+                    font_matrix.b = glyph.has_matrix ? glyph.matrix[1] : 0.0;
+                    font_matrix.c = glyph.has_matrix ? glyph.matrix[2] : 0.0;
+                    font_matrix.d = glyph.has_matrix ? glyph.matrix[3] : 0.001;
+                    font_matrix.e = glyph.has_matrix ? glyph.matrix[4] : 0.0;
+                    font_matrix.f = glyph.has_matrix ? glyph.matrix[5] : 0.0;
+                    size_matrix.a = size;
+                    size_matrix.b = 0.0;
+                    size_matrix.c = 0.0;
+                    size_matrix.d = size;
+                    size_matrix.e = 0.0;
+                    size_matrix.f = 0.0;
+                    text_matrix = qw_pdf_multiply(
+                        qw_pdf_translate(offset, 0.0), interpreter->tm);
+                    matrix = qw_pdf_multiply(font_matrix, size_matrix);
+                    matrix = qw_pdf_multiply(matrix, text_matrix);
+                    matrix = qw_pdf_multiply(matrix, interpreter->state.ctm);
+                    saved_ctm = interpreter->state.ctm;
+                    interpreter->state.ctm = matrix;
+                    qw_pdf_interpret_stream(interpreter, glyph.content,
+                                            glyph.size);
+                    interpreter->state.ctm = saved_ctm;
+                    if (interpreter->stop) {
+                        break;
+                    }
+                }
+                if (qw_pdf_view_font_advance(interpreter->doc,
+                                             interpreter->page_index,
+                                             interpreter->font_name, code,
+                                             &advance) == QW_STATUS_OK) {
+                    offset += (double)advance / 1000.0 * size;
+                } else {
+                    offset += 0.5 * size;
+                }
+            }
+            interpreter->tm.e += offset;
+            return;
+        }
     }
     for (i = 0u; i < length && length_utf8 + 2u < sizeof(utf8); ++i) {
         uint8_t byte = bytes[i];

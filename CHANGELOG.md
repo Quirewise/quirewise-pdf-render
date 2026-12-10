@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0 - 2026-12-10
+
+- Type3 text: text showing on a Type3 font interprets each CharProc
+  inline with FontMatrix x size x text matrix x CTM, so glyph artwork is
+  baked into the display list (no new ops; ABI unchanged).
+
+
 ## 0.26.0 - 2026-12-10
 
 - Image entries carry the image /SMask (mask buffer and dimensions), so
