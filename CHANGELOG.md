@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.40.0 - 2026-12-11
+
+- Golden dump no longer prints the image payload hash: identical bytes
+  produced build-dependent hashes between the package build and the
+  full workspace build. Size, dimensions, decode and flip stay pinned.
+  Adds the image-lab golden (41 render fixtures).
+
+
 ## 0.39.0 - 2026-12-11
 
 - Skip hidden XObjects and annotations.

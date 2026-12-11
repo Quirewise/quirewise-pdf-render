@@ -196,17 +196,12 @@ static void print_op(const QwPdfDisplayList *list, const QwPdfRenderOp *op) {
     case QW_PDF_RENDER_OP_IMAGE: {
         const QwPdfRenderImageEntry *entry =
             &list->images[op->data.image.image_index];
-        uint64_t hash = entry->data != NULL
-                            ? qw_fnv1a(entry->data, entry->size)
-                            : 0ull;
-        printf(" rect=%.6g,%.6g,%.6g,%.6g media=%s size=%zu decode=%d[%g,%g,%g] flip=%d,%d width=%u height=%u "
-               "hash=%016llx",
+        printf(" rect=%.6g,%.6g,%.6g,%.6g media=%s size=%zu decode=%d[%g,%g,%g] flip=%d,%d width=%u height=%u",
                op->data.image.x, op->data.image.y, op->data.image.width,
                op->data.image.height,
                entry->media_type != NULL ? entry->media_type : "null",
                entry->size, entry->has_decode, entry->decode[0], entry->decode[1], entry->decode[2], entry->flip_x, entry->flip_y,
-               entry->width, entry->height,
-               (unsigned long long)hash);
+               entry->width, entry->height);
         break;
     }
     default:

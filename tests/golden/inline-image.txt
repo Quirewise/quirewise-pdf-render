@@ -1,5 +1,5 @@
 display-list version=20 page=0 ops=4
 op SAVE ctm=1,0,0,1,0,0
 op SET_TRANSFORM ctm=1,0,0,1,0,0 matrix=10,0,0,10,20,30
-op IMAGE ctm=10,0,0,10,20,30 rect=0,0,1,1 media=application/octet-stream size=6 decode=0[0,0,0] flip=0,0 width=2 height=1 hash=59765ff7426222b1
+op IMAGE ctm=10,0,0,10,20,30 rect=0,0,1,1 media=application/octet-stream size=6 decode=0[0,0,0] flip=0,0 width=2 height=1
 op RESTORE ctm=1,0,0,1,0,0
