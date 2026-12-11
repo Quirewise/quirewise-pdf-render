@@ -1,5 +1,5 @@
-display-list version=19 page=0 ops=4
+display-list version=20 page=0 ops=4
 op SAVE ctm=1,0,0,1,0,0
 op SET_TRANSFORM ctm=1,0,0,1,0,0 matrix=64,0,0,64,10,10
-op IMAGE ctm=64,0,0,64,10,10 rect=0,0,1,1 media=image/jp2 size=536 width=64 height=64 hash=ec543bb684948aa9
+op IMAGE ctm=64,0,0,64,10,10 rect=0,0,1,1 media=image/jp2 size=536 decode=0[0,0,0] flip=0,0 width=64 height=64 hash=ec543bb684948aa9
 op RESTORE ctm=1,0,0,1,0,0

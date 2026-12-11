@@ -1,2 +1,2 @@
-display-list version=19 page=0 ops=1
+display-list version=20 page=0 ops=1
 op MESH_GOURAUD ctm=1,0,0,1,0,0 vertices=0+4 triangles=0+2

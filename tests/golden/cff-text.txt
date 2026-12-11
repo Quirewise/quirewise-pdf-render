@@ -1,2 +1,2 @@
-display-list version=19 page=0 ops=1
+display-list version=20 page=0 ops=1
 op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,4,8 x=4 y=8 size=40 color=ff000000 tr=0 stroke=ff000000/1 font=0 glyphs=2 text="AB" font="F1"

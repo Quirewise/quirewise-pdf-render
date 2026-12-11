@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0 - 2026-12-11
+
+- Image decode and flip flags (ABI 22 / list 20).
+
+- Display-list image entries carry the /Decode mapping and flip_x/flip_y
+  derived from the placement CTM, so raster can apply both.
+
 ## 0.35.0 - 2026-12-10
 
 - Page /Rotate 90/180/270 is baked into the initial display-list CTM, so

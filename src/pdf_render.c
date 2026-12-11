@@ -1087,6 +1087,10 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         entry->mask_size = 0u;
         entry->mask_width = 0u;
         entry->mask_height = 0u;
+        entry->has_decode = source->has_decode;
+        memcpy(entry->decode, source->decode, sizeof(entry->decode));
+        entry->flip_x = interpreter->state.ctm.a < 0.0 ? 1 : 0;
+        entry->flip_y = interpreter->state.ctm.d < 0.0 ? 1 : 0;
         if (source->mask != NULL && source->mask_size > 0u) {
             uint8_t *mask_copy = (uint8_t *)malloc(source->mask_size);
             if (mask_copy != NULL) {

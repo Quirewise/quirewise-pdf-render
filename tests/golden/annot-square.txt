@@ -1,4 +1,4 @@
-display-list version=19 page=0 ops=8
+display-list version=20 page=0 ops=8
 op RECT ctm=1,0,0,1,0,0 rect=0,0,200,200
 op FILL ctm=1,0,0,1,0,0 rule=0 pattern=0
 op SAVE ctm=1,0,0,1,0,0

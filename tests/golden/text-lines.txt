@@ -1,3 +1,3 @@
-display-list version=19 page=0 ops=2
+display-list version=20 page=0 ops=2
 op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,10,40 x=10 y=40 size=12 color=ff000000 tr=0 stroke=ff000000/1 font=0 glyphs=2 text="AB" font="F1"
 op TEXT ctm=1,0,0,1,0,0 matrix=1,0,0,1,10,20 x=10 y=20 size=12 color=ff000000 tr=0 stroke=ff000000/1 font=0 glyphs=2 text="CD" font="F1"
