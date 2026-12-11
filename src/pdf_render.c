@@ -83,6 +83,7 @@ typedef struct QwPdfInterpreter {
     double leading;
     int text_active;
     int text_render_mode;
+    int oc_hidden;
     /* display list text tables */
     char *strings;
     size_t strings_size;
@@ -598,6 +599,9 @@ static QwPdfRenderOp *qw_pdf_emit(QwPdfInterpreter *interpreter,
                                   uint32_t kind) {
     QwPdfRenderOp *op;
 
+    if (interpreter->oc_hidden > 0) {
+        return NULL;
+    }
     if (interpreter->op_count >= QW_PDF_MAX_OPS) {
         interpreter->stop = 1;
         return NULL;
@@ -1395,6 +1399,21 @@ static void qw_pdf_interpret_stream(QwPdfInterpreter *interpreter,
                 qw_pdf_set_color(interpreter,
                                  token.text[0] >= 'a' && token.text[0] <= 'z',
                                  r, g, b);
+            }
+        } else if (strcmp(token.text, "BDC") == 0) {
+            int visible = 1;
+            if (interpreter->has_pending_name &&
+                interpreter->scope_depth > 0u &&
+                qw_pdf_view_oc_visible_in_scope(
+                    interpreter->doc,
+                    interpreter->scopes[interpreter->scope_depth - 1u],
+                    interpreter->pending_name, &visible) == QW_STATUS_OK &&
+                !visible) {
+                ++interpreter->oc_hidden;
+            }
+        } else if (strcmp(token.text, "EMC") == 0) {
+            if (interpreter->oc_hidden > 0) {
+                --interpreter->oc_hidden;
             }
         } else if (strcmp(token.text, "BT") == 0) {
             interpreter->text_active = 1;

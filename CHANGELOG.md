@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.0 - 2026-12-11
+
+- Optional content suppression.
+
+- BDC/EMC around /OC marked content skips op emission for groups that are
+  OFF by default, including nested marked content.
+
 ## 0.37.0 - 2026-12-11
 
 - Image decode and flip flags (ABI 22 / list 20).
