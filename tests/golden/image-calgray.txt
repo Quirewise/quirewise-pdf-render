@@ -1,0 +1,5 @@
+display-list version=20 page=0 ops=4
+op SAVE ctm=1,0,0,1,0,0
+op SET_TRANSFORM ctm=1,0,0,1,0,0 matrix=90,0,0,30,10,10
+op IMAGE ctm=90,0,0,30,10,10 rect=0,0,1,1 media=application/octet-stream size=9 decode=0[0,0,0] flip=0,0 width=3 height=1
+op RESTORE ctm=1,0,0,1,0,0
