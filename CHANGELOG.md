@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.0 - 2026-12-11
+
+- Skip hidden XObjects and annotations.
+
+- Form, image and annotation emission honours the view maxima visibility flag.
+
 ## 0.38.0 - 2026-12-11
 
 - Optional content suppression.

@@ -1064,6 +1064,9 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
         QwPdfRenderImageEntry *entry;
         QwPdfRenderOp *op;
 
+        if (!source->visible) {
+            continue;
+        }
         if (source->name == NULL || strcmp(source->name, name) != 0) {
             continue;
         }
@@ -1127,6 +1130,10 @@ static void qw_pdf_emit_image(QwPdfInterpreter *interpreter,
             interpreter->doc,
             interpreter->scopes[interpreter->scope_depth - 1u], name, &image);
         if (status != QW_STATUS_OK) {
+            return;
+        }
+        if (!image.visible) {
+            qw_pdf_view_image_free(&image);
             return;
         }
         if (!qw_pdf_ensure_image_capacity(interpreter)) {
@@ -1204,6 +1211,9 @@ static void qw_pdf_emit_form(QwPdfInterpreter *interpreter,
         const QwPdfViewForm *form = &interpreter->forms->items[i];
         QwPdfRenderMatrix matrix;
 
+        if (!form->visible) {
+            continue;
+        }
         if (form->content == NULL || form->name == NULL ||
             strcmp(form->name, name) != 0) {
             continue;
@@ -2077,7 +2087,8 @@ static void qw_pdf_emit_annotations(QwPdfInterpreter *interpreter,
         double tx;
         double ty;
 
-        if (!annotation->has_appearance || annotation->appearance == NULL) {
+        if (!annotation->visible || !annotation->has_appearance ||
+            annotation->appearance == NULL) {
             continue;
         }
         if (interpreter->depth >= QW_PDF_MAX_DEPTH ||
