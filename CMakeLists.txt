@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRender VERSION 0.40.0 LANGUAGES C)
+project(QuirewisePdfRender VERSION 0.41.0 LANGUAGES C)
 
 # Quirewise PDF render: content stream -> versioned display list (v1 subset).
 # Depends on the view package for document handles and decoded page content.
@@ -117,6 +117,19 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME quirewise_pdf_render_test COMMAND quirewise_pdf_render_test)
     set_tests_properties(quirewise_pdf_render_test PROPERTIES
+        ENVIRONMENT "QW_PDF_RENDER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
+
+    add_executable(quirewise_pdf_render_fuzz_smoke tests/pdf_render_fuzz_smoke.c)
+    target_compile_features(quirewise_pdf_render_fuzz_smoke PRIVATE c_std_11)
+    target_link_libraries(quirewise_pdf_render_fuzz_smoke PRIVATE Quirewise::PdfRender)
+    if(MSVC)
+        target_compile_options(quirewise_pdf_render_fuzz_smoke PRIVATE /W4)
+    else()
+        target_compile_options(quirewise_pdf_render_fuzz_smoke PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME quirewise_pdf_render_fuzz_smoke
+        COMMAND quirewise_pdf_render_fuzz_smoke)
+    set_tests_properties(quirewise_pdf_render_fuzz_smoke PROPERTIES
         ENVIRONMENT "QW_PDF_RENDER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
     if(TARGET pdfrenderdump)
         find_package(Python3 COMPONENTS Interpreter QUIET)
