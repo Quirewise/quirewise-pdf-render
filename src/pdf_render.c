@@ -848,6 +848,9 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     QwPdfRenderTextEntry *entry;
     QwPdfRenderOp *op;
     uint32_t color;
+    uint32_t run_font_index = UINT32_MAX;
+    uint32_t run_glyph_offset = 0u;
+    uint32_t run_glyph_count = 0u;
 
     if (!interpreter->text_active || length == 0u) {
         return;
@@ -919,6 +922,29 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
             return;
         }
     }
+    /* Resolve the glyphs first: custom subset codes (0x01..0x0B and friends)
+     * are drawable even though they do not form printable UTF-8, so the
+     * readable string below is a projection and never a precondition. */
+    if (interpreter->doc != NULL && interpreter->scope_depth > 0u) {
+        QwPdfViewFontProgram program;
+        QwPdfViewGlyph *glyphs = NULL;
+        size_t count = 0u;
+        memset(&program, 0, sizeof(program));
+        if (qw_pdf_view_text_run_in_scope(
+                interpreter->doc,
+                interpreter->scopes[interpreter->scope_depth - 1u],
+                interpreter->font_name, bytes, length, &program, &glyphs,
+                &count) == QW_STATUS_OK) {
+            run_font_index = qw_pdf_render_font_index(
+                interpreter, interpreter->scopes[interpreter->scope_depth - 1u],
+                interpreter->font_name, &program);
+            if (qw_pdf_render_append_glyphs(interpreter, glyphs, count,
+                                            &run_glyph_offset)) {
+                run_glyph_count = (uint32_t)count;
+            }
+            free(glyphs);
+        }
+    }
     for (i = 0u; i < length && length_utf8 + 2u < sizeof(utf8); ++i) {
         uint8_t byte = bytes[i];
         if (byte < 0x20u && byte != 0x09u) {
@@ -931,7 +957,7 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
             utf8[length_utf8++] = (char)(0x80u | (byte & 0x3Fu));
         }
     }
-    if (length_utf8 == 0u) {
+    if (length_utf8 == 0u && run_glyph_count == 0u) {
         return;
     }
     if (!qw_pdf_append_string(interpreter, utf8, length_utf8, &text_offset,
@@ -945,35 +971,9 @@ static void qw_pdf_show_text(QwPdfInterpreter *interpreter, const uint8_t *bytes
     }
     qw_pdf_append_string(interpreter, (const char *)bytes, length,
                          &raw_offset, &raw_length);
-    {
-        uint32_t run_font_index = UINT32_MAX;
-        uint32_t run_glyph_offset = 0u;
-        uint32_t run_glyph_count = 0u;
-        if (interpreter->doc != NULL && interpreter->scope_depth > 0u) {
-            QwPdfViewFontProgram program;
-            QwPdfViewGlyph *glyphs = NULL;
-            size_t count = 0u;
-            memset(&program, 0, sizeof(program));
-            if (qw_pdf_view_text_run_in_scope(
-                    interpreter->doc,
-                    interpreter->scopes[interpreter->scope_depth - 1u],
-                    interpreter->font_name, bytes, length, &program, &glyphs,
-                    &count) == QW_STATUS_OK) {
-                run_font_index = qw_pdf_render_font_index(
-                    interpreter,
-                    interpreter->scopes[interpreter->scope_depth - 1u],
-                    interpreter->font_name, &program);
-                if (qw_pdf_render_append_glyphs(interpreter, glyphs, count,
-                                                &run_glyph_offset)) {
-                    run_glyph_count = (uint32_t)count;
-                }
-                free(glyphs);
-            }
-        }
-        interpreter->pending_font_index = run_font_index;
-        interpreter->pending_glyph_offset = run_glyph_offset;
-        interpreter->pending_glyph_count = run_glyph_count;
-    }
+    interpreter->pending_font_index = run_font_index;
+    interpreter->pending_glyph_offset = run_glyph_offset;
+    interpreter->pending_glyph_count = run_glyph_count;
     if (!qw_pdf_ensure_text_capacity(interpreter)) {
         return;
     }
